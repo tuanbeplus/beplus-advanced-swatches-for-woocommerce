@@ -1,0 +1,713 @@
+/**
+ * Beplus Advanced Swatches for WooCommerce — admin settings UI.
+ *
+ * Compiled by Webpack to admin/css/admin.css.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ */
+
+// Design tokens.
+$bpaswc-admin-accent: #7f54b3; // WooCommerce purple.
+$bpaswc-admin-accent-dark: #6b46a0;
+$bpaswc-admin-border: #e2e4e7;
+$bpaswc-admin-bg: #f6f7f7;
+$bpaswc-admin-text: #1d2327;
+$bpaswc-admin-muted: #646970;
+$bpaswc-admin-radius: 8px;
+$bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+
+.bpaswc-settings {
+	max-width: 1100px;
+	margin: 16px 20px 40px 2px;
+	color: $bpaswc-admin-text;
+
+	* ,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	// Header.
+	&__header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 22px 26px;
+		margin-bottom: 18px;
+		border-radius: $bpaswc-admin-radius;
+		background: linear-gradient(135deg, $bpaswc-admin-accent 0%, $bpaswc-admin-accent-dark 100%);
+		color: #fff;
+		box-shadow: 0 4px 12px rgba(127, 84, 179, 0.25);
+	}
+
+	&__title {
+		margin: 0;
+		color: #fff;
+		font-size: 22px;
+		font-weight: 700;
+		line-height: 1.2;
+	}
+
+	&__subtitle {
+		margin: 6px 0 0;
+		color: rgba(255, 255, 255, 0.85);
+		font-size: 13px;
+	}
+
+	&__badge {
+		flex: 0 0 auto;
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.18);
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+	}
+
+	// Tabs.
+	&__tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-bottom: 18px;
+		padding: 6px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: $bpaswc-admin-radius;
+		background: #fff;
+		box-shadow: $bpaswc-admin-shadow;
+	}
+
+	&__tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 9px 16px;
+		border-radius: 6px;
+		color: $bpaswc-admin-muted;
+		font-size: 13px;
+		font-weight: 600;
+		text-decoration: none;
+		transition: background 0.15s ease, color 0.15s ease;
+
+		.dashicons {
+			font-size: 17px;
+			width: 17px;
+			height: 17px;
+		}
+
+		&:hover,
+		&:focus {
+			color: $bpaswc-admin-accent;
+			background: rgba(127, 84, 179, 0.08);
+			box-shadow: none;
+		}
+
+		&.is-active {
+			color: #fff;
+			background: $bpaswc-admin-accent;
+		}
+	}
+
+	// Panels.
+	&__panel {
+		display: none;
+
+		&.is-active {
+			display: block;
+		}
+	}
+
+	// Cards.
+	&__card {
+		margin-bottom: 18px;
+		padding: 20px 24px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: $bpaswc-admin-radius;
+		background: #fff;
+		box-shadow: $bpaswc-admin-shadow;
+	}
+
+	&__card-header {
+		margin-bottom: 12px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid $bpaswc-admin-border;
+	}
+
+	&__card-title {
+		margin: 0;
+		font-size: 15px;
+		font-weight: 700;
+	}
+
+	&__card-desc {
+		margin: 4px 0 0;
+		color: $bpaswc-admin-muted;
+		font-size: 12.5px;
+	}
+
+	&__actions {
+		position: sticky;
+		bottom: 0;
+		z-index: 5;
+		display: flex;
+		justify-content: flex-end;
+		padding: 14px 24px;
+		margin-top: 6px;
+		border-top: 1px solid $bpaswc-admin-border;
+		background: rgba(255, 255, 255, 0.95);
+		backdrop-filter: blur(4px);
+	}
+}
+
+// Toggle switch.
+.bpaswc-switch {
+	position: relative;
+	display: inline-block;
+	width: 42px;
+	height: 24px;
+	margin-right: 10px;
+	vertical-align: middle;
+
+	&__slider {
+		position: absolute;
+		inset: 0;
+		border-radius: 999px;
+		background-color: #c3c4c7;
+		cursor: pointer;
+		transition: background-color 0.2s ease;
+
+		&::before {
+			content: '';
+			position: absolute;
+			top: 2px;
+			left: 2px;
+			width: 20px;
+			height: 20px;
+			border-radius: 50%;
+			background: #fff;
+			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+			transition: transform 0.2s ease;
+		}
+	}
+
+	&__label {
+		color: $bpaswc-admin-muted;
+		font-size: 12.5px;
+		vertical-align: middle;
+	}
+
+	input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+
+		&:checked + .bpaswc-switch__slider {
+			background-color: $bpaswc-admin-accent;
+
+			&::before {
+				transform: translateX(18px);
+			}
+		}
+
+		&:focus + .bpaswc-switch__slider {
+			box-shadow: 0 0 0 2px rgba(127, 84, 179, 0.35);
+		}
+	}
+}
+
+// Shape picker.
+.bpaswc-shape-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px;
+}
+
+.bpaswc-shape-option {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+
+	input {
+		position: absolute;
+		opacity: 0;
+		width: 1px;
+		height: 1px;
+	}
+}
+
+.bpaswc-shape-preview {
+	display: block;
+	width: 40px;
+	height: 40px;
+	border: 2px solid $bpaswc-admin-border;
+	background: $bpaswc-admin-bg;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+	&--round {
+		border-radius: 50%;
+	}
+
+	&--square {
+		border-radius: 0;
+	}
+
+	&--rounded {
+		border-radius: 10px;
+	}
+}
+
+.bpaswc-shape-text {
+	color: $bpaswc-admin-muted;
+	font-size: 12px;
+}
+
+.bpaswc-shape-option input:checked ~ .bpaswc-shape-preview {
+	border-color: $bpaswc-admin-accent;
+	box-shadow: 0 0 0 2px rgba(127, 84, 179, 0.2);
+}
+
+.bpaswc-shape-option input:checked ~ .bpaswc-shape-text {
+	color: $bpaswc-admin-accent;
+	font-weight: 600;
+}
+
+// Dimension & unit inputs.
+.bpaswc-dimension-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.bpaswc-dimension-x {
+	color: $bpaswc-admin-muted;
+	font-weight: 600;
+}
+
+.bpaswc-input-with-unit {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+
+	.bpaswc-unit {
+		color: $bpaswc-admin-muted;
+		font-size: 12px;
+	}
+}
+
+// Range control.
+.bpaswc-range-control {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	max-width: 320px;
+
+	.bpaswc-range__input {
+		flex: 1 1 auto;
+		accent-color: $bpaswc-admin-accent;
+	}
+
+	.bpaswc-range__value {
+		min-width: 34px;
+		padding: 2px 8px;
+		border-radius: 4px;
+		background: $bpaswc-admin-bg;
+		color: $bpaswc-admin-text;
+		font-size: 12px;
+		font-weight: 600;
+		text-align: center;
+	}
+}
+
+// Colour inputs paired with a <code> readout.
+.bpaswc-settings input[type='color'] {
+	width: 46px;
+	height: 30px;
+	padding: 2px;
+	border: 1px solid $bpaswc-admin-border;
+	border-radius: 4px;
+	background: #fff;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.bpaswc-settings input[type='color'] + code {
+	margin-left: 8px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: $bpaswc-admin-bg;
+	font-size: 12px;
+}
+
+// Term Meta fields styling (edit-tags.php & term.php).
+.bpaswc-term-field {
+	.wp-picker-container {
+		display: inline-block;
+		vertical-align: middle;
+
+		.wp-color-result.button {
+			margin-bottom: 0;
+			vertical-align: middle;
+		}
+
+		input[type='text'].wp-color-picker {
+			width: 6.5em !important;
+			height: 30px;
+			vertical-align: middle;
+		}
+	}
+
+	.bpaswc-term-image-wrapper {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+
+		.bpaswc-term-image-preview {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+
+			img {
+				width: 48px;
+				height: 48px;
+				object-fit: cover;
+				border: 1px solid #ccd0d4;
+				border-radius: 4px;
+			}
+		}
+	}
+}
+
+// -----------------------------------------------------------------------------
+// Product data panel — Swatches tab.
+// -----------------------------------------------------------------------------
+#bpaswc_swatches_panel {
+	color: $bpaswc-admin-text;
+	padding: 16px 20px 24px;
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	// Guided notices.
+	.bpaswc-product-notice {
+		display: flex;
+		gap: 12px;
+		margin: 0 0 16px;
+		padding: 14px 16px;
+		border: 1px solid $bpaswc-admin-border;
+		border-left: 4px solid $bpaswc-admin-accent;
+		border-radius: $bpaswc-admin-radius;
+		background: $bpaswc-admin-bg;
+
+		&__icon {
+			.dashicons {
+				color: $bpaswc-admin-accent;
+				font-size: 22px;
+				width: 22px;
+				height: 22px;
+			}
+		}
+
+		&__body {
+			flex: 1 1 auto;
+
+			h4 {
+				margin: 0 0 6px;
+				font-size: 14px;
+				font-weight: 700;
+			}
+
+			p {
+				margin: 0 0 8px;
+
+				&:last-child {
+					margin-bottom: 0;
+				}
+			}
+
+			ol {
+				margin: 0 0 8px 18px;
+				padding: 0;
+
+				li {
+					margin-bottom: 4px;
+				}
+			}
+
+			code {
+				background: #fff;
+				border: 1px solid $bpaswc-admin-border;
+				border-radius: 4px;
+				padding: 1px 6px;
+			}
+		}
+
+		&--warning {
+			border-left-color: #dba617;
+			background: #fcf9e8;
+
+			.bpaswc-product-notice__icon .dashicons {
+				color: #dba617;
+			}
+		}
+
+		&--tip {
+			margin: 20px 0 0;
+			border-left-color: #0a7b83;
+			background: #effcfb;
+
+			.bpaswc-product-notice__icon .dashicons {
+				color: #0a7b83;
+			}
+
+			ol {
+				margin-bottom: 8px;
+			}
+
+			.description {
+				color: $bpaswc-admin-muted;
+				font-style: italic;
+			}
+		}
+	}
+
+	.bpaswc-product-attrs {
+		margin-top: 18px;
+
+		&__header {
+			margin-bottom: 12px;
+
+			h3 {
+				margin: 0 0 4px;
+				font-size: 15px;
+			}
+
+			.description {
+				margin: 0;
+				color: $bpaswc-admin-muted;
+				font-size: 12.5px;
+			}
+		}
+	}
+
+	.bpaswc-attr-card {
+		margin: 0 0 18px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: $bpaswc-admin-radius;
+		background: #fff;
+		box-shadow: $bpaswc-admin-shadow;
+		overflow: hidden;
+	}
+
+	.bpaswc-attr-card__title {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding: 14px 16px;
+		border-bottom: 1px solid $bpaswc-admin-border;
+		background: $bpaswc-admin-bg;
+
+		strong {
+			font-size: 15px;
+			font-weight: 700;
+		}
+
+		.bpaswc-attr-card__badge {
+			display: inline-block;
+			margin-left: auto;
+			padding: 2px 8px;
+			border-radius: 999px;
+			background: rgba(127, 84, 179, 0.12);
+			color: $bpaswc-admin-accent;
+			font-size: 11px;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+		}
+	}
+
+	.bpaswc-attr-card__controls {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 20px;
+		padding: 14px 16px;
+		border-bottom: 1px solid $bpaswc-admin-border;
+
+		.bpaswc-attr-card__control {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex: 0 1 auto;
+			margin: 0;
+
+			label {
+				margin: 0;
+				font-size: 12px;
+				font-weight: 600;
+				color: $bpaswc-admin-muted;
+				white-space: nowrap;
+			}
+
+			select {
+				min-width: 160px;
+				max-width: 220px;
+				height: 32px;
+				margin: 0;
+			}
+
+			input[type='number'].small-text {
+				width: 72px;
+				height: 32px;
+				margin: 0;
+				vertical-align: middle;
+			}
+
+			.bpaswc-unit {
+				color: $bpaswc-admin-muted;
+				font-size: 12px;
+			}
+		}
+	}
+
+	.bpaswc-terms-table {
+		width: 100%;
+		margin: 0;
+		border: 0;
+		border-collapse: collapse;
+		box-shadow: none;
+
+		th,
+		td {
+			padding: 12px 16px;
+			text-align: left;
+			border-top: 1px solid $bpaswc-admin-border;
+			vertical-align: middle;
+		}
+
+		thead th {
+			font-size: 12px;
+			font-weight: 600;
+			color: $bpaswc-admin-muted;
+			text-transform: uppercase;
+			letter-spacing: 0.03em;
+			background: #fbfbfc;
+			border-top: none;
+		}
+
+		tr:last-child td {
+			border-bottom: none;
+		}
+
+		.bpaswc-term-name {
+			strong {
+				font-size: 13px;
+			}
+		}
+
+		.bpaswc-term-media {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 10px;
+
+			.bpaswc-term-media__preview {
+				display: inline-flex;
+				align-items: center;
+				flex: 0 0 auto;
+
+				img {
+					display: block;
+					width: 40px;
+					height: 40px;
+					object-fit: cover;
+					border: 1px solid #ccd0d4;
+					border-radius: 4px;
+					background: #fff;
+				}
+			}
+
+			.bpaswc-term-media__actions {
+				display: inline-flex;
+				align-items: center;
+				flex-wrap: wrap;
+				gap: 6px;
+
+				.button {
+					margin: 0;
+				}
+			}
+		}
+
+		.wp-picker-container {
+			display: inline-block;
+			vertical-align: middle;
+
+			.wp-color-result.button {
+				margin: 0;
+				vertical-align: middle;
+			}
+
+			input[type='text'].wp-color-picker {
+				width: 7em !important;
+				height: 30px;
+				vertical-align: middle;
+			}
+		}
+	}
+
+	// Show only the column relevant to the selected swatch type.
+	.bpaswc-attr-card {
+		&[data-bpaswc-effective='image'] {
+			.bpaswc-col--color {
+				display: none;
+			}
+		}
+
+		&[data-bpaswc-effective='color'],
+		&[data-bpaswc-effective='button'],
+		&[data-bpaswc-effective='select'] {
+			.bpaswc-col--image {
+				display: none;
+			}
+		}
+	}
+}
+
+// Responsive.
+@media screen and (max-width: 782px) {
+	.bpaswc-settings {
+		margin-right: 12px;
+
+		&__header {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+
+		&__card {
+			padding: 16px;
+		}
+	}
+
+	#bpaswc_swatches_panel {
+		.bpaswc-attr-card__controls,
+		.bpaswc-attr-card__title {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+
+		.bpaswc-terms-table {
+			.bpaswc-term-media {
+				flex-direction: column;
+				align-items: flex-start;
+			}
+		}
+	}
+}

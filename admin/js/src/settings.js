@@ -1,0 +1,361 @@
+/**
+ * Beplus Advanced Swatches for WooCommerce — admin scripts (settings, term meta, product panel).
+ *
+ * Bundled by Webpack to admin/js/settings.js.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ */
+
+/* global bpaswcAdmin, wp */
+const $ = require( 'jquery' );
+
+( function ( $ ) {
+	'use strict';
+
+	/**
+	 * Initialise WordPress color picker on all matching inputs.
+	 *
+	 * @param {jQuery} [$context] Optional jQuery container context.
+	 */
+	function initColorPickers( $context ) {
+		if ( ! $.fn.wpColorPicker ) {
+			return;
+		}
+
+		const $scope = $context && $context.length ? $context : $( document );
+		$scope.find( '.bpaswc-color-picker' ).each( function () {
+			const $input = $( this );
+
+			if ( $input.data( 'wpWpColorPicker' ) || $input.closest( '.wp-picker-container' ).length ) {
+				return;
+			}
+
+			const defaultColor = $input.data( 'default-color' ) || $input.val() || '#000000';
+
+			$input.wpColorPicker( {
+				defaultColor: defaultColor,
+				change: function ( event, ui ) {
+					const color = ui.color.toString();
+					$input
+						.val( color )
+						.trigger( 'change' )
+						.siblings( 'code' )
+						.text( color );
+				},
+				clear: function () {
+					$input
+						.val( '' )
+						.trigger( 'change' )
+						.siblings( 'code' )
+						.text( '' );
+				},
+			} );
+		} );
+	}
+
+	/**
+	 * Term meta screen handlers (edit-tags.php & term.php for pa_* taxonomies).
+	 */
+	function initTermMeta() {
+		// Initialize color pickers on load.
+		initColorPickers();
+
+		// Swatch image upload handling via WP media modal.
+		$( document ).on( 'click', '.bpaswc-upload-image-btn', function ( e ) {
+			e.preventDefault();
+			const $btn = $( this );
+			const $wrapper = $btn.closest( '.bpaswc-term-image-wrapper' );
+			const $input = $wrapper.find( 'input[name="bpaswc_image"]' );
+			const $preview = $wrapper.find( '.bpaswc-term-image-preview' );
+			const $img = $preview.find( 'img' );
+
+			let frame = $btn.data( 'bpaswc_frame' );
+			if ( frame ) {
+				frame.open();
+				return;
+			}
+
+			if ( typeof wp === 'undefined' || ! wp.media ) {
+				return;
+			}
+
+			frame = wp.media( {
+				title: ( window.bpaswcAdmin && bpaswcAdmin.i18n && bpaswcAdmin.i18n.chooseImage ) || 'Choose Swatch Image',
+				button: {
+					text: ( window.bpaswcAdmin && bpaswcAdmin.i18n && bpaswcAdmin.i18n.useImage ) || 'Use this image',
+				},
+				library: { type: 'image' },
+				multiple: false,
+			} );
+
+			frame.on( 'select', function () {
+				const attachment = frame.state().get( 'selection' ).first().toJSON();
+				if ( ! attachment ) {
+					return;
+				}
+
+				$input.val( attachment.id ).trigger( 'change' );
+				const thumbUrl = ( attachment.sizes && attachment.sizes.thumbnail ) ? attachment.sizes.thumbnail.url : attachment.url;
+				$img.attr( 'src', thumbUrl );
+				$preview.show();
+			} );
+
+			$btn.data( 'bpaswc_frame', frame );
+			frame.open();
+		} );
+
+		// Swatch image remove handling.
+		$( document ).on( 'click', '.bpaswc-remove-image-btn', function ( e ) {
+			e.preventDefault();
+			const $wrapper = $( this ).closest( '.bpaswc-term-image-wrapper' );
+			$wrapper.find( 'input[name="bpaswc_image"]' ).val( '' ).trigger( 'change' );
+			$wrapper.find( '.bpaswc-term-image-preview' ).hide().find( 'img' ).attr( 'src', '' );
+		} );
+
+		// After adding term via AJAX on edit-tags.php, reset and re-initialize fields.
+		$( document ).ajaxComplete( function ( event, xhr, settings ) {
+			if ( ! settings.data || typeof settings.data !== 'string' ) {
+				return;
+			}
+
+			if ( settings.data.indexOf( 'action=add-tag' ) !== -1 ) {
+				const $addTag = $( '#addtag' );
+				if ( $addTag.length ) {
+					const $colorInput = $addTag.find( '.bpaswc-color-picker' );
+					if ( $colorInput.length ) {
+						if ( $colorInput.data( 'wpWpColorPicker' ) ) {
+							$colorInput.wpColorPicker( 'color', '#000000' );
+						} else {
+							$colorInput.val( '#000000' );
+						}
+					}
+
+					// Reset image uploader
+					$addTag.find( 'input[name="bpaswc_image"]' ).val( '' );
+					$addTag.find( '.bpaswc-term-image-preview' ).hide().find( 'img' ).attr( 'src', '' );
+					$addTag.find( '#bpaswc-term-tooltip' ).val( '' );
+
+					// Re-ensure picker is initialized
+					initColorPickers( $addTag );
+				}
+			}
+		} );
+	}
+
+	/**
+	 * Settings page handlers.
+	 *
+	 * @param {jQuery} $root Root element of settings form.
+	 */
+	function initSettingsPage( $root ) {
+		/**
+		 * Tab switching.
+		 */
+		const allowedTabs = [ 'general', 'single', 'loop', 'styling' ];
+
+		/**
+		 * Show one settings tab and remember it for the next save.
+		 *
+		 * @param {string} tab Tab slug.
+		 */
+		function showTab( tab ) {
+			if ( allowedTabs.indexOf( tab ) === -1 ) {
+				tab = 'general';
+			}
+
+			$root.find( '.bpaswc-settings__tab' ).removeClass( 'is-active' );
+			$root.find( '.bpaswc-settings__tab[data-bpaswc-tab="' + tab + '"]' ).addClass( 'is-active' );
+
+			$root.find( '.bpaswc-settings__panel' ).removeClass( 'is-active' );
+			$root.find( '[data-bpaswc-panel="' + tab + '"]' ).addClass( 'is-active' );
+
+			$root.find( '#bpaswc-active-tab' ).val( tab );
+
+			if ( window.history && window.history.replaceState ) {
+				const url = new URL( window.location.href );
+				url.hash = 'tab-' + tab;
+				window.history.replaceState( null, '', url.toString() );
+			}
+		}
+
+		$root.on( 'click', '.bpaswc-settings__tab', function ( e ) {
+			e.preventDefault();
+			showTab( String( $( this ).data( 'bpaswc-tab' ) || '' ) );
+		} );
+
+		// Hash wins when the user landed on a tab link; otherwise keep the
+		// tab the server restored after save (bpaswc_tab query arg).
+		const hashTab = window.location.hash.replace( '#tab-', '' );
+		if ( allowedTabs.indexOf( hashTab ) !== -1 ) {
+			showTab( hashTab );
+		}
+
+		$root.on( 'submit', 'form', function () {
+			const current = $root.find( '.bpaswc-settings__tab.is-active' ).data( 'bpaswc-tab' );
+			if ( current ) {
+				$root.find( '#bpaswc-active-tab' ).val( current );
+			}
+		} );
+
+		/**
+		 * Shape selection — toggle the border radius row.
+		 */
+		$root.on( 'change', '[name$="[swatch_shape]"]', function () {
+			const isRounded = $( this ).val() === 'rounded';
+			$root.find( '.bpaswc-settings__radius-row' ).toggle( isRounded );
+		} );
+
+		/**
+		 * Tooltip enable — show/hide the dependent fields.
+		 */
+		$root.on( 'change', '[name$="[tooltip_enabled]"]', function () {
+			$root.find( '.bpaswc-tooltip-field' ).toggle( $( this ).is( ':checked' ) );
+		} );
+
+		/**
+		 * Loop enable — show/hide the dependent fields.
+		 */
+		$root.on( 'change', '[name$="[enable_loop]"]', function () {
+			$root.find( '.bpaswc-loop-field' ).toggle( $( this ).is( ':checked' ) );
+		} );
+
+		/**
+		 * Range slider live value.
+		 */
+		$root.on( 'input', '.bpaswc-range__input', function () {
+			$( this ).siblings( '.bpaswc-range__value' ).text( $( this ).val() );
+		} );
+
+		/**
+		 * Keep <code> swatches in sync with their colour inputs.
+		 */
+		$root.on( 'input change', '.bpaswc-color-picker', function () {
+			const $input = $( this );
+			const $code = $input.siblings( 'code' );
+			if ( $code.length ) {
+				$code.text( $input.val() );
+			}
+		} );
+	}
+
+	/**
+	 * Product editor swatch tab handlers.
+	 */
+	function initProductEditor() {
+		const $panel = $( '#bpaswc_swatches_panel' );
+		if ( ! $panel.length ) {
+			return;
+		}
+
+		// Initialize color pickers when tab becomes active or on load.
+		initColorPickers( $panel );
+		$( 'ul.product_data_tabs' ).on( 'click', 'li.swatches_options a, li.bpaswc_swatches a', function () {
+			setTimeout( function () {
+				initColorPickers( $( '#bpaswc_swatches_panel' ) );
+			}, 50 );
+		} );
+
+		// React to swatch type changes: swap the visible table column and
+		// (re)initialize color pickers when the Color swatch type is chosen.
+		$( document ).on( 'change', '.bpaswc-attr-type', function () {
+			const $select = $( this );
+			const $card = $select.closest( '.bpaswc-attr-card' );
+			const chosen = $select.val();
+
+			if ( 'default' === chosen ) {
+				// Inherited value is rendered server-side in data-bpaswc-effective.
+				return;
+			}
+
+			$card.attr( 'data-bpaswc-effective', chosen );
+
+			if ( 'color' === chosen ) {
+				setTimeout( function () {
+					initColorPickers( $card );
+				}, 30 );
+			}
+		} );
+
+		// Product-level term swatch image upload via WP media modal.
+		$( document ).on( 'click', '.bpaswc-product-upload-btn', function ( e ) {
+			e.preventDefault();
+			const $btn = $( this );
+			const $wrapper = $btn.closest( '.bpaswc-term-media' );
+			const $input = $wrapper.find( '.bpaswc-term-media__id' );
+			const $urlInput = $wrapper.find( '.bpaswc-term-media__url' );
+			const $preview = $wrapper.find( '.bpaswc-term-media__preview' );
+			const $removeBtn = $wrapper.find( '.bpaswc-product-remove-btn' );
+
+			let frame = $btn.data( 'bpaswc_frame' );
+			if ( frame ) {
+				frame.open();
+				return;
+			}
+
+			if ( typeof wp === 'undefined' || ! wp.media ) {
+				return;
+			}
+
+			frame = wp.media( {
+				title: ( window.bpaswcAdmin && bpaswcAdmin.i18n && bpaswcAdmin.i18n.chooseImage ) || 'Choose Swatch Image',
+				button: {
+					text: ( window.bpaswcAdmin && bpaswcAdmin.i18n && bpaswcAdmin.i18n.useImage ) || 'Use this image',
+				},
+				library: { type: 'image' },
+				multiple: false,
+			} );
+
+			frame.on( 'select', function () {
+				const attachment = frame.state().get( 'selection' ).first().toJSON();
+				if ( ! attachment ) {
+					return;
+				}
+
+				const thumbUrl = ( attachment.sizes && attachment.sizes.thumbnail ) ? attachment.sizes.thumbnail.url : attachment.url;
+
+				$input.val( attachment.id ).trigger( 'change' );
+				$urlInput.val( thumbUrl ).trigger( 'change' );
+
+				let $img = $preview.find( 'img' );
+				if ( ! $img.length ) {
+					$img = $( '<img>' ).attr( { width: 36, height: 36 } ).appendTo( $preview );
+				}
+				$img.attr( 'src', thumbUrl );
+				$preview.show();
+				$removeBtn.show();
+			} );
+
+			$btn.data( 'bpaswc_frame', frame );
+			frame.open();
+		} );
+
+		// Product-level term swatch image remove.
+		$( document ).on( 'click', '.bpaswc-product-remove-btn', function ( e ) {
+			e.preventDefault();
+			const $btn = $( this );
+			const $wrapper = $btn.closest( '.bpaswc-term-media' );
+			$wrapper.find( '.bpaswc-term-media__id' ).val( '' ).trigger( 'change' );
+			$wrapper.find( '.bpaswc-term-media__url' ).val( '' ).trigger( 'change' );
+			$wrapper.find( '.bpaswc-term-media__preview' ).hide().find( 'img' ).attr( 'src', '' );
+			$btn.hide();
+		} );
+	}
+
+	// Document Ready initialization.
+	$( function () {
+		// Initialize any color pickers present.
+		initColorPickers();
+
+		// Initialize term meta handlers.
+		initTermMeta();
+
+		// Initialize product editor handlers.
+		initProductEditor();
+
+		// Initialize settings page if present.
+		const $root = $( '.bpaswc-settings' );
+		if ( $root.length ) {
+			initSettingsPage( $root );
+		}
+	} );
+} )( $ );

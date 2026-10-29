@@ -1,0 +1,73 @@
+/**
+ * Single product page context.
+ */
+
+.bpaswc-single-swatches,
+.bpaswc-single-dock {
+	display: block;
+	width: 100%;
+	margin-bottom: 12px;
+
+	.bpaswc-swatches {
+		margin: 0;
+	}
+}
+
+// Separate attribute groups with a MD3 outline-variant divider.
+.bpaswc-single-swatches .bpaswc-swatch-group + .bpaswc-swatch-group,
+.bpaswc-single-dock .bpaswc-swatch-group + .bpaswc-swatch-group {
+	padding-top: $bpaswc-group-gap;
+	border-top: 1px solid $bpaswc-md-outline-variant;
+}
+
+.variations_form .bpaswc-single-dock {
+	margin-top: 8px;
+}
+
+.variations_form .bpaswc-single-dock + .woocommerce-variation-add-to-cart,
+.variations_form .bpaswc-single-dock {
+	clear: both;
+}
+
+// Hide the raw native select once replaced by swatches. The class is applied
+// server-side (see SingleProduct::filter_dropdown_html) and reinforced in JS so
+// it survives WooCommerce's AJAX variation form resets in every browser.
+.variations_form select.bpaswc-select--hidden,
+.bpaswc-select--hidden {
+	display: none !important;
+}
+
+// Progressive enhancement: hide the native select in browsers that support
+// :has(), even if the class was stripped.
+.variations td.value:has(.bpaswc-single-dock) > select,
+.woocommerce-variation-add-to-cart:has(.bpaswc-single-dock) select {
+	display: none !important;
+}
+
+// Hide WooCommerce's default label (<th class="label">) when swatches are present.
+// The swatch group already renders its own integrated header and label.
+.variations tr:has(.bpaswc-single-dock) th.label,
+.variations th.label:has(+ td.value .bpaswc-single-dock),
+.variations th.label:has(+ td .bpaswc-single-dock),
+.variations th.label.bpaswc-label--hidden,
+th.label.bpaswc-label--hidden {
+	display: none !important;
+}
+
+// Expand td.value across full row width when th.label is hidden.
+.variations tr:has(.bpaswc-single-dock) td.value,
+.variations tr:has(.bpaswc-label--hidden) td.value {
+	width: 100% !important;
+}
+
+// Hide WooCommerce's default reset variations clear CTA.
+// Swatches provide their own per-group clear link.
+.variations_form:has(.bpaswc-single-dock) .reset_variations,
+.variations:has(.bpaswc-single-dock) .reset_variations,
+.variations td.value:has(.bpaswc-single-dock) .reset_variations,
+.variations .reset_variations.bpaswc-reset--hidden,
+.bpaswc-reset--hidden,
+a.reset_variations.bpaswc-reset--hidden {
+	display: none !important;
+	visibility: hidden !important;
+}

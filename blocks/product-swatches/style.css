@@ -1,0 +1,32 @@
+/**
+ * Frontend + editor styles for the Product Swatches block.
+ *
+ * Layout only — colours, sizes, and shapes are driven by the plugin's CSS
+ * custom properties generated from settings.
+ */
+
+.bpaswc-block-product-swatches {
+	display: block;
+	margin: 1em 0;
+}
+
+.bpaswc-block-product-swatches .bpaswc-swatches {
+	display: flex;
+	flex-direction: column;
+	gap: var(--bpaswc-spacing-group, 16px);
+}
+
+.bpaswc-block-product-swatches .bpaswc-swatch-group__items {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--bpaswc-spacing-between, 8px);
+	align-items: center;
+}
+
+.bpaswc-block-placeholder {
+	padding: 12px;
+	border: 1px dashed #ccc;
+	border-radius: 4px;
+	color: #666;
+	font-style: italic;
+}

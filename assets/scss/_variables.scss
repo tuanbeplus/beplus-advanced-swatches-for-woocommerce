@@ -1,0 +1,104 @@
+/**
+ * Design tokens.
+ *
+ * Two layers:
+ *  1. Legacy `$bpaswc-*` tokens map to user-controlled CSS custom properties
+ *     emitted by StylingModule (admin Styling tab), keeping admin settings
+ *     functional.
+ *  2. Material Design 3 (`$bpaswc-md-*`) tokens add elevation, motion, shape
+ *     and state-layer primitives with static fallbacks that themes may
+ *     override via `--bpaswc-md-*` custom properties.
+ */
+
+// -----------------------------------------------------------------------------
+// Dimensions (user-controlled).
+// -----------------------------------------------------------------------------
+$bpaswc-width: var(--bpaswc-swatch-width, 36px);
+$bpaswc-height: var(--bpaswc-swatch-height, 36px);
+$bpaswc-radius: var(--bpaswc-swatch-radius, 50%);
+$bpaswc-gap: var(--bpaswc-spacing-between, 8px);
+$bpaswc-group-gap: var(--bpaswc-spacing-group, 16px);
+
+// -----------------------------------------------------------------------------
+// Legacy colors (user-controlled).
+// -----------------------------------------------------------------------------
+$bpaswc-bg: var(--bpaswc-swatch-bg, #fff);
+$bpaswc-border: var(--bpaswc-swatch-border-color, #ddd);
+$bpaswc-hover-border: var(--bpaswc-swatch-hover-border, #999);
+$bpaswc-label-color: var(--bpaswc-label-color, #333);
+$bpaswc-clear-color: var(--bpaswc-clear-color, #0073aa);
+
+// Selected state.
+$bpaswc-selected-border: var(--bpaswc-selected-border-color, #000);
+$bpaswc-selected-width: var(--bpaswc-selected-border-width, 2px);
+$bpaswc-ring: var(--bpaswc-selected-ring-color, #000);
+
+// Tooltip.
+$bpaswc-tooltip-bg: var(--bpaswc-tooltip-bg, #333);
+$bpaswc-tooltip-text: var(--bpaswc-tooltip-color, #fff);
+
+// Out of stock.
+$bpaswc-oos-opacity: var(--bpaswc-oos-opacity, 0.4);
+
+// Legacy motion (retained for backwards compatibility with theme overrides).
+$bpaswc-transition: 0.2s ease;
+
+// -----------------------------------------------------------------------------
+// Material Design 3 — motion (standard + emphasized easing curves).
+// -----------------------------------------------------------------------------
+$bpaswc-md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+$bpaswc-md-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+$bpaswc-md-duration-short: 120ms;
+$bpaswc-md-duration-medium: 200ms;
+$bpaswc-md-duration-long: 300ms;
+
+// -----------------------------------------------------------------------------
+// Material Design 3 — shape scale.
+// -----------------------------------------------------------------------------
+$bpaswc-md-shape-xs: 4px;
+$bpaswc-md-shape-sm: 8px;
+$bpaswc-md-shape-md: 12px;
+$bpaswc-md-shape-lg: 16px;
+$bpaswc-md-shape-full: 999px;
+
+// -----------------------------------------------------------------------------
+// Material Design 3 — colour roles (themeable via --bpaswc-md-*).
+// -----------------------------------------------------------------------------
+$bpaswc-md-primary: var(--bpaswc-md-primary, #6750a4);
+$bpaswc-md-on-primary: var(--bpaswc-md-on-primary, #fff);
+$bpaswc-md-primary-container: var(--bpaswc-md-primary-container, #eaddff);
+$bpaswc-md-on-primary-container: var(--bpaswc-md-on-primary-container, #21005d);
+$bpaswc-md-surface: var(--bpaswc-md-surface, #fff);
+$bpaswc-md-surface-container: var(--bpaswc-md-surface-container, #f3edf7);
+$bpaswc-md-on-surface: var(--bpaswc-md-on-surface, #1d1b20);
+$bpaswc-md-on-surface-variant: var(--bpaswc-md-on-surface-variant, #49454f);
+$bpaswc-md-outline: var(--bpaswc-md-outline, #79747e);
+$bpaswc-md-outline-variant: var(--bpaswc-md-outline-variant, #cac4d0);
+
+// State layer + ripple (MD3 interaction feedback).
+$bpaswc-md-state-color: var(--bpaswc-md-state-color, #000);
+$bpaswc-md-state-hover: var(--bpaswc-md-state-hover, 0.08);
+$bpaswc-md-state-focus: var(--bpaswc-md-state-focus, 0.12);
+$bpaswc-md-state-pressed: var(--bpaswc-md-state-pressed, 0.12);
+$bpaswc-md-ripple: var(--bpaswc-md-ripple-color, rgba(0, 0, 0, 0.22));
+
+// Elevation.
+$bpaswc-md-elevation-0: none;
+$bpaswc-md-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
+$bpaswc-md-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+
+// Typography.
+$bpaswc-md-font: var(--bpaswc-md-font-family, 'Roboto', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif);
+
+// -----------------------------------------------------------------------------
+// Typography sizes (user-controlled via the Styling tab "Font Sizes" card).
+// Static fallbacks are intentionally larger than the previous em-based values
+// so labels, CTAs, tooltips and text swatches read clearly out of the box.
+// -----------------------------------------------------------------------------
+$bpaswc-font-label: var(--bpaswc-font-label, 15px);
+$bpaswc-font-clear: var(--bpaswc-font-clear, 14px);
+$bpaswc-font-tooltip: var(--bpaswc-font-tooltip, 13px);
+$bpaswc-font-swatch: var(--bpaswc-font-swatch, 14px);
+$bpaswc-font-select: var(--bpaswc-font-select, 16px);
+$bpaswc-font-more: var(--bpaswc-font-more, 13px);
+$bpaswc-font-image: var(--bpaswc-font-image, 12px);

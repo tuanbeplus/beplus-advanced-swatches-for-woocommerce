@@ -1,0 +1,84 @@
+/**
+ * Reusable mixins for swatch rendering (Material Design 3 flavoured).
+ */
+
+@mixin bpaswc-swatch-base {
+	position: relative;
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: $bpaswc-width;
+	height: $bpaswc-height;
+	border: 1px solid $bpaswc-border;
+	border-radius: $bpaswc-radius;
+	background-color: $bpaswc-bg;
+	color: $bpaswc-label-color;
+	font-family: $bpaswc-md-font;
+	cursor: pointer;
+	// NOTE: overflow stays visible so the absolutely-positioned tooltip can
+	// escape the swatch box. Inner colour/image layers round themselves via
+	// `border-radius: inherit`; disabled states re-clip the strike-through.
+	overflow: visible;
+	transition: border-color $bpaswc-md-duration-short $bpaswc-md-ease-standard,
+		box-shadow $bpaswc-md-duration-medium $bpaswc-md-ease-standard,
+		transform $bpaswc-md-duration-short $bpaswc-md-ease-standard;
+
+	&:hover {
+		border-color: $bpaswc-hover-border;
+	}
+
+	&:active {
+		transform: scale(0.94);
+	}
+
+	&:focus-visible {
+		outline: none;
+		// MD3 focus indicator: a primary ring separated by a surface-coloured gap.
+		box-shadow: 0 0 0 2px $bpaswc-md-surface, 0 0 0 4px $bpaswc-md-primary;
+	}
+}
+
+/**
+ * MD3 state layer. Applied to a dedicated overlay element so it never clashes
+ * with the strike-through (::before) or selected checkmark (::after) pseudos.
+ */
+@mixin bpaswc-state-layer {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	border-radius: inherit;
+	background-color: $bpaswc-md-state-color;
+	opacity: 0;
+	overflow: hidden;
+	pointer-events: none;
+	transition: opacity $bpaswc-md-duration-short $bpaswc-md-ease-standard;
+}
+
+@mixin bpaswc-shape-style($shape) {
+	@if $shape == 'round' {
+		border-radius: 50%;
+	} @else if $shape == 'square' {
+		border-radius: 0;
+	} @else if $shape == 'rounded' {
+		border-radius: $bpaswc-radius;
+	}
+}
+
+@mixin bpaswc-disabled {
+	opacity: $bpaswc-oos-opacity;
+	cursor: not-allowed;
+	pointer-events: none;
+}
+
+@mixin bpaswc-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}

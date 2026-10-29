@@ -1,0 +1,115 @@
+/**
+ * Selected, hover, disabled, and out-of-stock states.
+ *
+ * The selected indicator follows the swatch border-radius (round, square, or
+ * rounded) and the Styling tab choice: border, checkmark, or offset ring.
+ */
+
+// Room so an offset ring or corner badge is not clipped by the row.
+.bpaswc-swatch-group:has(.bpaswc-swatch-item--style-border) .bpaswc-swatch-group__items,
+.bpaswc-swatch-group:has(.bpaswc-swatch-item--style-ring) .bpaswc-swatch-group__items,
+.bpaswc-swatch-group:has(.bpaswc-swatch-item--style-checkmark) .bpaswc-swatch-group__items {
+	padding: 8px 6px 4px;
+}
+
+// Thick border: a light cushion, then a stroke that hugs the swatch shape.
+.bpaswc-swatch-item--selected.bpaswc-swatch-item--style-border {
+	border-color: #fff;
+	box-shadow:
+		0 0 0 2px #fff,
+		0 0 0 calc(2px + #{$bpaswc-selected-width}) $bpaswc-selected-border;
+
+	&:hover,
+	&:focus-visible {
+		border-color: #fff;
+		box-shadow:
+			0 0 0 2px #fff,
+			0 0 0 calc(2px + #{$bpaswc-selected-width}) $bpaswc-selected-border;
+	}
+}
+
+// Offset ring: the page shows through the gap, then a floating stroke.
+.bpaswc-swatch-item--selected.bpaswc-swatch-item--style-ring {
+	border-color: $bpaswc-border;
+	box-shadow: $bpaswc-md-elevation-1;
+	outline: $bpaswc-selected-width solid $bpaswc-ring;
+	outline-offset: 4px;
+
+	&:hover,
+	&:focus-visible {
+		border-color: $bpaswc-border;
+		outline: $bpaswc-selected-width solid $bpaswc-ring;
+		outline-offset: 4px;
+	}
+}
+
+// Checkmark: a circular badge on the corner, no heavy frame on the photo.
+.bpaswc-swatch-item--selected.bpaswc-swatch-item--style-checkmark {
+	border-color: $bpaswc-selected-border;
+	box-shadow: $bpaswc-md-elevation-1;
+
+	&::after {
+		content: '';
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		z-index: 4;
+		width: 16px;
+		height: 16px;
+		border-radius: 50%;
+		background-color: $bpaswc-selected-border;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: center;
+		background-size: 11px 11px;
+		box-shadow: 0 0 0 2px #fff;
+		pointer-events: none;
+	}
+
+	&:hover,
+	&:focus-visible {
+		border-color: $bpaswc-selected-border;
+	}
+}
+
+.bpaswc-swatch-item--disabled,
+.bpaswc-swatch-item--out-of-stock {
+	@include bpaswc-disabled;
+
+	box-shadow: none;
+	outline: none;
+
+	// Re-clip the strike-through now that the base allows tooltip overflow.
+	overflow: hidden;
+
+	// Default cross-out line (overridden by "blur"/"hide" via inline CSS).
+	&::before {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: -10%;
+		width: 120%;
+		height: 1px;
+		background-color: $bpaswc-hover-border;
+		transform: rotate(-45deg);
+		pointer-events: none;
+	}
+
+	// Interaction feedback is suppressed for unavailable options.
+	.bpaswc-swatch-item__state {
+		display: none;
+	}
+
+	.bpaswc-tooltip {
+		display: none;
+	}
+
+	&::after {
+		content: none;
+	}
+}
+
+// When blur mode is active the cross line should not be drawn.
+.bpaswc-swatches--blur .bpaswc-swatch-item--out-of-stock::before {
+	content: none;
+}

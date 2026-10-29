@@ -1,0 +1,23 @@
+/**
+ * Image swatch type (Material Design 3).
+ */
+
+.bpaswc-swatch-item--image {
+	padding: 0;
+	background-color: $bpaswc-md-surface-container;
+
+	.bpaswc-swatch-item__image {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: inherit;
+		object-fit: cover;
+	}
+
+	.bpaswc-swatch-item__label {
+		padding: 0 4px;
+		font-size: $bpaswc-font-image;
+		line-height: 1.1;
+		text-align: center;
+	}
+}

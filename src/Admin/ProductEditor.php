@@ -1,0 +1,344 @@
+<?php
+/**
+ * ProductEditor — per-product swatch configuration overrides in the product data panel.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ * @subpackage Admin
+ */
+
+namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
+
+use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class ProductEditor extends AbstractModule {
+
+	public const META_CONFIG = '_bpaswc_swatch_config';
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_filter( 'woocommerce_product_data_tabs', array( $this, 'add_product_data_tab' ) );
+		add_action( 'woocommerce_product_data_panels', array( $this, 'render_product_data_panel' ) );
+		add_action( 'woocommerce_process_product_meta', array( $this, 'save_product_meta' ) );
+	}
+
+	/**
+	 * Add a product data tab.
+	 *
+	 * @param array<string, mixed> $tabs Existing tabs.
+	 * @return array<string, mixed>
+	 */
+	public function add_product_data_tab( array $tabs ): array {
+		$tabs['bpaswc_swatches'] = array(
+			'label'    => __( 'Swatches', 'beplus-advanced-swatches-for-woocommerce' ),
+			'target'   => 'bpaswc_swatches_panel',
+			'class'    => array( 'show_if_variable' ),
+			'priority' => 65,
+		);
+		return $tabs;
+	}
+
+	/**
+	 * Render the product data panel.
+	 *
+	 * @return void
+	 */
+	public function render_product_data_panel(): void {
+		global $post;
+
+		$product_id = $post ? absint( $post->ID ) : 0;
+		$product    = $product_id ? wc_get_product( $product_id ) : null;
+		$config     = $this->get_product_config( $product_id );
+		$settings   = beplus_advanced_swatches_for_woocommerce_get_settings();
+
+		// Retrieve all variation attributes configured on this product.
+		$variation_attributes = array();
+		if ( $product ) {
+			$attributes = $product->get_attributes();
+			if ( is_array( $attributes ) ) {
+				foreach ( $attributes as $attr_key => $attr_obj ) {
+					if ( $attr_obj instanceof \WC_Product_Attribute && $attr_obj->get_variation() ) {
+						$variation_attributes[ $attr_key ] = $attr_obj;
+					}
+				}
+			}
+		}
+
+		wp_nonce_field( 'bpaswc_save_product_meta', 'bpaswc_product_meta_nonce' );
+		?>
+		<div id="bpaswc_swatches_panel" class="panel woocommerce_options_panel bpaswc-product-panel">
+			<?php if ( empty( $variation_attributes ) ) : ?>
+				<div class="bpaswc-product-notice bpaswc-product-notice--info">
+					<div class="bpaswc-product-notice__icon">
+						<span class="dashicons dashicons-info"></span>
+					</div>
+					<div class="bpaswc-product-notice__body">
+						<h4><?php echo esc_html__( 'No Variation Attributes Configured Yet', 'beplus-advanced-swatches-for-woocommerce' ); ?></h4>
+						<p><?php echo esc_html__( 'To use swatches and generate variations for this product:', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						<ol>
+							<li><?php echo wp_kses_post( __( 'Click the <strong>Attributes</strong> tab on the left menu.', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+							<li><?php echo wp_kses_post( __( 'Add a global attribute (e.g. <em>Color</em>) OR create a custom attribute specific to this product (e.g. <em>Edition</em>).', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+							<li><?php echo wp_kses_post( __( 'Enter your attribute values separated by <code>|</code> (e.g. <code>Spider-Man | God of War | Camo</code>).', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+							<li><?php echo wp_kses_post( __( 'Make sure <strong>"Used for variations"</strong> is checked.', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+							<li><?php echo wp_kses_post( __( 'Click <strong>Save attributes</strong>. Then return here to configure swatch types and images.', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+						</ol>
+					</div>
+				</div>
+			<?php else : ?>
+				<div class="bpaswc-product-attrs">
+					<div class="bpaswc-product-attrs__header">
+						<h3><?php echo esc_html__( 'Product Attribute & Swatch Configuration', 'beplus-advanced-swatches-for-woocommerce' ); ?></h3>
+						<p class="description">
+							<?php echo esc_html__( 'Choose the swatch type for each variation attribute below. Image swatches automatically use each variation’s image when no custom swatch image is set.', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+						</p>
+					</div>
+
+					<?php
+					$saved_attrs = $config['attributes'] ?? array();
+
+					foreach ( $variation_attributes as $attr_name => $attr_obj ) :
+						$attr_label    = wc_attribute_label( $attr_name, $product );
+						$attr_key      = sanitize_title( $attr_name );
+						$saved_attr    = $saved_attrs[ $attr_name ] ?? $saved_attrs[ $attr_key ] ?? array();
+						$current_type  = $saved_attr['type'] ?? 'default';
+						$current_shape = $saved_attr['shape'] ?? 'default';
+						$current_size  = absint( $saved_attr['size'] ?? 0 );
+
+						// Resolve the effective swatch type so the correct column shows on load.
+						$effective_type = $current_type;
+						if ( 'default' === $effective_type && $attr_obj->is_taxonomy() ) {
+							$effective_type = AttributeConfig::get_swatch_type_for_taxonomy( $attr_name );
+						}
+						if ( 'default' === $effective_type ) {
+							$effective_type = (string) ( $settings['swatch_default_type'] ?? 'select' );
+						}
+						if ( ! in_array( $effective_type, array( 'image', 'color', 'button', 'select' ), true ) ) {
+							$effective_type = 'select';
+						}
+
+						// Resolve options for this attribute.
+						$options = array();
+						if ( $attr_obj->is_taxonomy() ) {
+							$terms = $attr_obj->get_terms();
+							if ( is_array( $terms ) ) {
+								foreach ( $terms as $term ) {
+									$options[ $term->slug ] = $term->name;
+								}
+							}
+						} else {
+							$raw_options = $attr_obj->get_options();
+							if ( is_array( $raw_options ) ) {
+								foreach ( $raw_options as $opt ) {
+									$opt = trim( (string) $opt );
+									if ( '' !== $opt ) {
+										$options[ $opt ] = $opt;
+									}
+								}
+							}
+						}
+						?>
+						<div class="bpaswc-attr-card" data-bpaswc-effective="<?php echo esc_attr( $effective_type ); ?>">
+							<div class="bpaswc-attr-card__title">
+								<strong><?php echo esc_html( $attr_label ); ?></strong>
+								<span class="bpaswc-attr-card__badge">
+									<?php echo $attr_obj->is_taxonomy() ? esc_html__( 'Global Attribute', 'beplus-advanced-swatches-for-woocommerce' ) : esc_html__( 'Custom Product Attribute', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+								</span>
+							</div>
+
+							<div class="bpaswc-attr-card__controls">
+								<div class="bpaswc-attr-card__control">
+									<label for="bpaswc-attr-type-<?php echo esc_attr( $attr_key ); ?>"><?php echo esc_html__( 'Swatch Type', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+									<select id="bpaswc-attr-type-<?php echo esc_attr( $attr_key ); ?>" class="bpaswc-attr-type" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][type]">
+										<option value="default" <?php selected( 'default', $current_type ); ?>><?php echo esc_html__( 'Inherit Default', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="image" <?php selected( 'image', $current_type ); ?>><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="color" <?php selected( 'color', $current_type ); ?>><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="button" <?php selected( 'button', $current_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="select" <?php selected( 'select', $current_type ); ?>><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+									</select>
+								</div>
+								<div class="bpaswc-attr-card__control">
+									<label for="bpaswc-attr-shape-<?php echo esc_attr( $attr_key ); ?>"><?php echo esc_html__( 'Swatch Shape', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+									<select id="bpaswc-attr-shape-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][shape]">
+										<option value="default" <?php selected( 'default', $current_shape ); ?>><?php echo esc_html__( 'Inherit Default', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="round" <?php selected( 'round', $current_shape ); ?>><?php echo esc_html__( 'Round', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="square" <?php selected( 'square', $current_shape ); ?>><?php echo esc_html__( 'Square', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="rounded" <?php selected( 'rounded', $current_shape ); ?>><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+									</select>
+								</div>
+								<div class="bpaswc-attr-card__control">
+									<label for="bpaswc-attr-size-<?php echo esc_attr( $attr_key ); ?>"><?php echo esc_html__( 'Swatch Size', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+									<input type="number" id="bpaswc-attr-size-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][size]" value="<?php echo esc_attr( $current_size ? (string) $current_size : '' ); ?>" min="12" max="120" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+									<span class="bpaswc-unit">px</span>
+								</div>
+							</div>
+
+							<?php if ( ! empty( $options ) ) : ?>
+								<table class="widefat bpaswc-terms-table">
+									<thead>
+										<tr>
+											<th><?php echo esc_html__( 'Option / Value', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+											<th class="bpaswc-col bpaswc-col--image"><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+											<th class="bpaswc-col bpaswc-col--color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+										</tr>
+									</thead>
+									<tbody>
+										<?php
+										foreach ( $options as $opt_slug => $opt_name ) :
+											$opt_key   = sanitize_title( $opt_slug );
+											$term_data = $saved_attr['terms'][ $opt_slug ] ?? $saved_attr['terms'][ $opt_key ] ?? array();
+											$image_id  = absint( $term_data['image_id'] ?? 0 );
+											$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : ( $term_data['image_url'] ?? '' );
+											$color     = $term_data['color'] ?? '';
+											?>
+											<tr>
+												<td class="bpaswc-term-name">
+													<strong><?php echo esc_html( $opt_name ); ?></strong>
+													<?php if ( $opt_slug !== $opt_name ) : ?>
+														<br><small class="description"><?php echo esc_html( $opt_slug ); ?></small>
+													<?php endif; ?>
+												</td>
+												<td class="bpaswc-col bpaswc-col--image">
+													<div class="bpaswc-term-media">
+														<span class="bpaswc-term-media__preview" style="<?php echo $image_url ? '' : 'display:none;'; ?>">
+															<img src="<?php echo esc_url( $image_url ); ?>" alt="">
+														</span>
+														<span class="bpaswc-term-media__actions">
+															<input type="hidden" class="bpaswc-term-media__id" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][image_id]" value="<?php echo esc_attr( $image_id ? (string) $image_id : '' ); ?>">
+															<input type="hidden" class="bpaswc-term-media__url" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][image_url]" value="<?php echo esc_url( $image_url ); ?>">
+															<button type="button" class="button button-small bpaswc-product-upload-btn">
+																<?php echo $image_url ? esc_html__( 'Change', 'beplus-advanced-swatches-for-woocommerce' ) : esc_html__( 'Upload Image', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+															</button>
+															<button type="button" class="button button-small bpaswc-product-remove-btn" style="<?php echo $image_url ? '' : 'display:none;'; ?>">
+																<?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+															</button>
+														</span>
+													</div>
+												</td>
+												<td class="bpaswc-col bpaswc-col--color">
+													<input type="text" class="bpaswc-color-picker" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][color]" value="<?php echo esc_attr( $color ); ?>" data-default-color="">
+												</td>
+											</tr>
+										<?php endforeach; ?>
+									</tbody>
+								</table>
+							<?php endif; ?>
+						</div>
+					<?php endforeach; ?>
+				</div>
+			<?php endif; ?>
+
+			<div class="bpaswc-product-notice bpaswc-product-notice--tip">
+				<div class="bpaswc-product-notice__icon">
+					<span class="dashicons dashicons-lightbulb"></span>
+				</div>
+				<div class="bpaswc-product-notice__body">
+					<h4><?php echo esc_html__( 'Tip: Swatch Image vs. Product Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></h4>
+					<p><?php echo esc_html__( 'For image swatches, the plugin displays an image in this priority order:', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+					<ol>
+						<li><?php echo wp_kses_post( __( '<strong>Swatch image</strong> — the image you set for each option in the table above (highest priority).', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+						<li><?php echo wp_kses_post( __( '<strong>Variation image</strong> — the image assigned to the matching variation.', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+						<li><?php echo wp_kses_post( __( '<strong>Product featured image</strong> — used only when neither a swatch nor variation image exists.', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></li>
+					</ol>
+					<p class="description"><?php echo esc_html__( 'Set a swatch image for every option to keep swatches consistent, even before variations are generated.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Save product-level swatch configuration.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return void
+	 */
+	public function save_product_meta( int $product_id ): void {
+		if ( ! isset( $_POST['bpaswc_product_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bpaswc_product_meta_nonce'] ) ), 'bpaswc_save_product_meta' ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'edit_product', $product_id ) ) {
+			return;
+		}
+
+		$valid_types  = array( 'default', 'color', 'image', 'button', 'select' );
+		$valid_shapes = array( 'default', 'round', 'square', 'rounded' );
+
+		$attributes_data = array();
+		if ( isset( $_POST['bpaswc_product_attrs'] ) && is_array( $_POST['bpaswc_product_attrs'] ) ) {
+			$raw_attrs = wp_unslash( $_POST['bpaswc_product_attrs'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			foreach ( $raw_attrs as $attr_name => $attr_payload ) {
+				$attr_clean = sanitize_text_field( $attr_name );
+				$attr_type  = isset( $attr_payload['type'] ) && in_array( $attr_payload['type'], $valid_types, true )
+					? sanitize_text_field( $attr_payload['type'] )
+					: 'default';
+				$attr_shape = isset( $attr_payload['shape'] ) && in_array( $attr_payload['shape'], $valid_shapes, true )
+					? sanitize_text_field( $attr_payload['shape'] )
+					: 'default';
+
+				// Optional per-attribute pixel size (0 = inherit global swatch size).
+				$attr_size = isset( $attr_payload['size'] ) ? absint( $attr_payload['size'] ) : 0;
+				if ( $attr_size < 12 || $attr_size > 120 ) {
+					$attr_size = 0;
+				}
+
+				$terms_data = array();
+				if ( ! empty( $attr_payload['terms'] ) && is_array( $attr_payload['terms'] ) ) {
+					foreach ( $attr_payload['terms'] as $term_slug => $term_payload ) {
+						$slug_clean = sanitize_text_field( $term_slug );
+						$color      = isset( $term_payload['color'] ) ? sanitize_text_field( $term_payload['color'] ) : '';
+						$image_id   = isset( $term_payload['image_id'] ) ? absint( $term_payload['image_id'] ) : 0;
+						$image_url  = isset( $term_payload['image_url'] ) ? esc_url_raw( $term_payload['image_url'] ) : '';
+
+						$terms_data[ $slug_clean ] = array(
+							'image_id'  => $image_id,
+							'image_url' => $image_url,
+							'color'     => $color,
+						);
+					}
+				}
+
+				$attributes_data[ $attr_clean ] = array(
+					'type'  => $attr_type,
+					'shape' => $attr_shape,
+					'size'  => $attr_size,
+					'terms' => $terms_data,
+				);
+			}
+		}
+
+		// Nothing meaningful to store — clear any previous config.
+		if ( empty( $attributes_data ) ) {
+			delete_post_meta( $product_id, self::META_CONFIG );
+			return;
+		}
+
+		$config = array(
+			'override'   => true,
+			'type'       => 'default',
+			'shape'      => 'default',
+			'tooltip'    => false,
+			'attributes' => $attributes_data,
+		);
+
+		update_post_meta( $product_id, self::META_CONFIG, $config );
+	}
+
+	/**
+	 * Get product swatch config array.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array<string, mixed>
+	 */
+	public function get_product_config( int $product_id ): array {
+		$config = get_post_meta( $product_id, self::META_CONFIG, true );
+		return is_array( $config ) ? $config : array();
+	}
+}

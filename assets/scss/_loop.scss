@@ -1,0 +1,64 @@
+/**
+ * Product loop / archive context — compact Material Design 3 swatches.
+ */
+
+.bpaswc-loop-swatches {
+	display: block;
+	margin: 8px 0;
+
+	.bpaswc-swatches {
+		display: block;
+	}
+
+	.bpaswc-swatch-group__header {
+		margin-bottom: 6px;
+	}
+
+	.bpaswc-swatch-group__label {
+		font-size: calc(#{$bpaswc-font-label} * 0.9);
+	}
+
+	.bpaswc-swatch-group__items {
+		gap: 6px;
+	}
+
+	.bpaswc-swatch-item {
+		width: 24px;
+		height: 24px;
+		cursor: pointer;
+		// Lighter elevation in the denser card layout.
+		box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+
+		&:active {
+			transform: scale(0.92);
+		}
+	}
+
+	.bpaswc-swatch-item--button {
+		width: auto;
+		height: auto;
+		min-width: 24px;
+		min-height: 24px;
+		padding: 2px 8px;
+	}
+
+	.bpaswc-swatch-item__label {
+		font-size: calc(#{$bpaswc-font-swatch} * 0.85);
+	}
+
+	.bpaswc-swatch-more {
+		min-width: 24px;
+		height: 24px;
+		font-size: calc(#{$bpaswc-font-more} * 0.9);
+	}
+
+	// Tooltips are suppressed in cramped loop cards.
+	.bpaswc-tooltip {
+		display: none;
+	}
+
+	// Ripple is unnecessary on hover-preview loop swatches.
+	.bpaswc-ripple {
+		display: none;
+	}
+}

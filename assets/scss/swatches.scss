@@ -1,0 +1,26 @@
+/**
+ * Beplus Advanced Swatches for WooCommerce — frontend styles.
+ *
+ * Compiled via Webpack (sass-loader -> postcss -> css-minimizer) to
+ * assets/css/swatches.css. CSS custom properties are injected at runtime by
+ * the StylingModule so the defaults declared here act as safe fallbacks.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ */
+
+// Foundation.
+@import 'variables';
+@import 'mixins';
+
+// Components.
+@import 'swatch-base';
+@import 'swatch-color';
+@import 'swatch-image';
+@import 'swatch-button';
+@import 'swatch-select';
+@import 'tooltip';
+@import 'states';
+
+// Contexts.
+@import 'single';
+@import 'loop';

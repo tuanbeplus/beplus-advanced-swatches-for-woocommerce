@@ -1,0 +1,33 @@
+{
+	"apiVersion": 3,
+	"name": "beplus-advanced-swatches/product-swatches",
+	"title": "Product Swatches",
+	"category": "woocommerce",
+	"icon": "grid-view",
+	"description": "Display variation swatches for a WooCommerce product.",
+	"keywords": [ "swatches", "woocommerce", "variations", "color" ],
+	"textdomain": "beplus-advanced-swatches-for-woocommerce",
+	"attributes": {
+		"productId": {
+			"type": "number",
+			"default": 0
+		},
+		"showLabel": {
+			"type": "boolean",
+			"default": true
+		},
+		"showTooltip": {
+			"type": "boolean",
+			"default": true
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"anchor": true
+	},
+	"editorScript": "file:./index.js",
+	"viewScript": "file:./view.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

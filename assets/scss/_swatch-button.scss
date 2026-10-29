@@ -1,0 +1,36 @@
+/**
+ * Button / label swatch type — MD3 outlined assist chip.
+ */
+
+.bpaswc-swatch-item--button {
+	width: auto;
+	min-width: $bpaswc-width;
+	height: auto;
+	min-height: $bpaswc-height;
+	padding: 6px 14px;
+	border-color: $bpaswc-md-outline-variant;
+	background-color: $bpaswc-md-surface;
+	box-shadow: none;
+
+	.bpaswc-swatch-item__label {
+		font-family: $bpaswc-md-font;
+		font-size: $bpaswc-font-swatch;
+		font-weight: 500;
+		letter-spacing: 0.02em;
+		line-height: 1.2;
+		white-space: nowrap;
+		color: $bpaswc-label-color;
+	}
+
+	// Selected chip fill. The indicator (border, ring, checkmark) is applied
+	// by _states.scss and must be allowed to set its own outline and shadow.
+	&.bpaswc-swatch-item--selected {
+		background-color: $bpaswc-md-primary-container;
+		color: $bpaswc-md-on-primary-container;
+
+		.bpaswc-swatch-item__label {
+			color: $bpaswc-md-on-primary-container;
+			font-weight: 600;
+		}
+	}
+}

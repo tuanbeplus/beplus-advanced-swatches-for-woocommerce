@@ -1,0 +1,199 @@
+<?php
+/**
+ * AttributeConfig — configure swatch type and shape per product attribute taxonomy.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ * @subpackage Admin
+ */
+
+namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
+
+use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class AttributeConfig extends AbstractModule {
+
+	public const OPT_ATTR_TYPE_PREFIX  = 'bpaswc_attr_type_';
+	public const OPT_ATTR_SHAPE_PREFIX = 'bpaswc_attr_shape_';
+
+	/**
+	 * Register hooks.
+	 *
+	 * @return void
+	 */
+	public function register(): void {
+		add_action( 'woocommerce_after_add_attribute_fields', array( $this, 'render_add_attribute_fields' ) );
+		add_action( 'woocommerce_after_edit_attribute_fields', array( $this, 'render_edit_attribute_fields' ) );
+		add_action( 'woocommerce_attribute_added', array( $this, 'save_attribute_fields' ), 10, 2 );
+		add_action( 'woocommerce_attribute_updated', array( $this, 'save_attribute_fields' ), 10, 2 );
+		add_action( 'woocommerce_attribute_deleted', array( $this, 'delete_attribute_options' ), 10, 3 );
+	}
+
+	/**
+	 * Render fields in Add New Attribute form.
+	 *
+	 * @return void
+	 */
+	public function render_add_attribute_fields(): void {
+		wp_nonce_field( 'bpaswc_save_attribute_config', 'bpaswc_attr_config_nonce' );
+		?>
+		<div class="form-field bpaswc-attr-field">
+			<label for="bpaswc-swatch-type"><?php echo esc_html__( 'Swatch Type', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<select name="bpaswc_swatch_type" id="bpaswc-swatch-type">
+				<option value="default"><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="color"><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="image"><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="button"><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="select"><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+			</select>
+			<p class="description"><?php echo esc_html__( 'Select the visual representation type for this product attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+
+		<div class="form-field bpaswc-attr-field">
+			<label for="bpaswc-swatch-shape"><?php echo esc_html__( 'Swatch Shape Override', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<select name="bpaswc_swatch_shape" id="bpaswc-swatch-shape">
+				<option value="default"><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="round"><?php echo esc_html__( 'Round', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="square"><?php echo esc_html__( 'Square', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="rounded"><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+			</select>
+			<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render fields in Edit Attribute form.
+	 *
+	 * @return void
+	 */
+	public function render_edit_attribute_fields(): void {
+		$attr_id = absint( $_GET['edit'] ?? 0 );
+		if ( ! $attr_id ) {
+			return;
+		}
+
+		$current_type  = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
+		$current_shape = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+
+		wp_nonce_field( 'bpaswc_save_attribute_config', 'bpaswc_attr_config_nonce' );
+		?>
+		<tr class="form-field bpaswc-attr-field">
+			<th scope="row">
+				<label for="bpaswc-swatch-type"><?php echo esc_html__( 'Swatch Type', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<select name="bpaswc_swatch_type" id="bpaswc-swatch-type">
+					<option value="default" <?php selected( 'default', $current_type ); ?>><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="color" <?php selected( 'color', $current_type ); ?>><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="image" <?php selected( 'image', $current_type ); ?>><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="button" <?php selected( 'button', $current_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="select" <?php selected( 'select', $current_type ); ?>><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				</select>
+				<p class="description"><?php echo esc_html__( 'Choose how variations for this attribute are rendered.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+
+		<tr class="form-field bpaswc-attr-field">
+			<th scope="row">
+				<label for="bpaswc-swatch-shape"><?php echo esc_html__( 'Swatch Shape Override', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<select name="bpaswc_swatch_shape" id="bpaswc-swatch-shape">
+					<option value="default" <?php selected( 'default', $current_shape ); ?>><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="round" <?php selected( 'round', $current_shape ); ?>><?php echo esc_html__( 'Round', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="square" <?php selected( 'square', $current_shape ); ?>><?php echo esc_html__( 'Square', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="rounded" <?php selected( 'rounded', $current_shape ); ?>><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				</select>
+				<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Save custom fields on attribute add or update.
+	 *
+	 * @param int                  $attr_id Attribute ID.
+	 * @param array<string, mixed> $data Attribute data.
+	 * @return void
+	 */
+	public function save_attribute_fields( int $attr_id, array $data ): void {
+		if ( ! isset( $_POST['bpaswc_attr_config_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['bpaswc_attr_config_nonce'] ) ), 'bpaswc_save_attribute_config' ) ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		$valid_types = array( 'default', 'color', 'image', 'button', 'select' );
+		if ( isset( $_POST['bpaswc_swatch_type'] ) && in_array( $_POST['bpaswc_swatch_type'], $valid_types, true ) ) {
+			update_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_type'] ) ) );
+		}
+
+		$valid_shapes = array( 'default', 'round', 'square', 'rounded' );
+		if ( isset( $_POST['bpaswc_swatch_shape'] ) && in_array( $_POST['bpaswc_swatch_shape'], $valid_shapes, true ) ) {
+			update_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_shape'] ) ) );
+		}
+	}
+
+	/**
+	 * Clean up options when attribute is deleted.
+	 *
+	 * @param int    $attr_id Attribute ID.
+	 * @param string $name Attribute name.
+	 * @param string $taxonomy Taxonomy name.
+	 * @return void
+	 */
+	public function delete_attribute_options( int $attr_id, string $name, string $taxonomy ): void {
+		delete_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id );
+	}
+
+	/**
+	 * Get configured swatch type for a taxonomy (e.g. 'pa_color').
+	 *
+	 * @param string $taxonomy Full taxonomy name (with or without 'pa_').
+	 * @return string Swatch type.
+	 */
+	public static function get_swatch_type_for_taxonomy( string $taxonomy ): string {
+		$clean_name = str_replace( 'pa_', '', $taxonomy );
+		$attr_id    = wc_attribute_taxonomy_id_by_name( $clean_name );
+
+		if ( $attr_id > 0 ) {
+			$type = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
+			if ( 'default' !== $type && ! empty( $type ) ) {
+				return $type;
+			}
+		}
+
+		// Fallback to global setting.
+		$default_type = beplus_advanced_swatches_for_woocommerce_get_setting( 'swatch_default_type', 'select' );
+		return $default_type;
+	}
+
+	/**
+	 * Get configured swatch shape for a taxonomy (e.g. 'pa_color').
+	 *
+	 * @param string $taxonomy Full taxonomy name.
+	 * @return string Swatch shape (round|square|rounded).
+	 */
+	public static function get_swatch_shape_for_taxonomy( string $taxonomy ): string {
+		$clean_name = str_replace( 'pa_', '', $taxonomy );
+		$attr_id    = wc_attribute_taxonomy_id_by_name( $clean_name );
+
+		if ( $attr_id > 0 ) {
+			$shape = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+			if ( 'default' !== $shape && ! empty( $shape ) ) {
+				return $shape;
+			}
+		}
+
+		// Fallback to global setting.
+		return beplus_advanced_swatches_for_woocommerce_get_swatch_shape();
+	}
+}

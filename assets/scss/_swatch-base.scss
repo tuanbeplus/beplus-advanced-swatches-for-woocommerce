@@ -1,0 +1,146 @@
+/**
+ * Structural layout shared by every swatch context (Material Design 3).
+ */
+
+.bpaswc-swatches {
+	display: block;
+	width: 100%;
+	box-sizing: border-box;
+
+	* ,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+}
+
+.bpaswc-swatch-group {
+	display: block;
+
+	& + .bpaswc-swatch-group {
+		margin-top: $bpaswc-group-gap;
+	}
+
+	&__header {
+		display: block;
+		margin-bottom: 8px;
+	}
+
+	&__label {
+		display: inline-block;
+		color: $bpaswc-label-color;
+		font-family: $bpaswc-md-font;
+		font-size: $bpaswc-font-label;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		line-height: 1.4;
+	}
+
+	&__items {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: $bpaswc-gap;
+	}
+}
+
+// A single swatch control.
+.bpaswc-swatch-item {
+	@include bpaswc-swatch-base;
+
+	padding: 0;
+	// MD3 resting elevation for surface depth.
+	box-shadow: $bpaswc-md-elevation-1;
+
+	// MD3 state layer overlay.
+	&__state {
+		@include bpaswc-state-layer;
+	}
+
+	&:hover &__state {
+		opacity: $bpaswc-md-state-hover;
+	}
+
+	&:focus-visible &__state {
+		opacity: $bpaswc-md-state-focus;
+	}
+
+	&:active &__state {
+		opacity: $bpaswc-md-state-pressed;
+	}
+}
+
+// MD3 ink ripple, injected by the frontend JS on press.
+.bpaswc-swatch-item__state .bpaswc-ripple {
+	position: absolute;
+	border-radius: 50%;
+	background-color: $bpaswc-md-ripple;
+	opacity: 0.6;
+	transform: scale(0);
+	pointer-events: none;
+	animation: bpaswc-md-ripple $bpaswc-md-duration-long $bpaswc-md-ease-standard forwards;
+}
+
+@keyframes bpaswc-md-ripple {
+	to {
+		transform: scale(2.2);
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.bpaswc-swatch-item__state .bpaswc-ripple {
+		animation: none;
+		display: none;
+	}
+}
+
+// "+N more" indicator used in loop context.
+.bpaswc-swatch-more {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: $bpaswc-width;
+	height: $bpaswc-height;
+	padding: 0 8px;
+	border-radius: $bpaswc-radius;
+	background-color: $bpaswc-md-surface-container;
+	color: $bpaswc-md-on-surface-variant;
+	font-family: $bpaswc-md-font;
+	font-size: $bpaswc-font-more;
+	font-weight: 600;
+	line-height: 1;
+	white-space: nowrap;
+	box-shadow: $bpaswc-md-elevation-1;
+}
+
+// Clear-selection link — MD3 text button.
+.bpaswc-swatch-clear {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 8px 0 0 -6px;
+	padding: 2px 6px;
+	border-radius: $bpaswc-md-shape-xs;
+	color: $bpaswc-clear-color;
+	font-family: $bpaswc-md-font;
+	font-size: $bpaswc-font-clear;
+	font-weight: 500;
+	letter-spacing: 0.02em;
+	line-height: 1.4;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color $bpaswc-md-duration-short $bpaswc-md-ease-standard;
+
+	&:hover,
+	&:focus {
+		color: $bpaswc-clear-color;
+		background-color: rgba(0, 0, 0, 0.06);
+		text-decoration: none;
+	}
+
+	&:focus-visible {
+		outline: 2px solid $bpaswc-md-primary;
+		outline-offset: 1px;
+	}
+}

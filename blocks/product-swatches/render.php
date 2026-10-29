@@ -1,0 +1,44 @@
+<?php
+/**
+ * Server-side render for the Product Swatches block.
+ *
+ * @var array    $attributes Block attributes.
+ * @var string   $content    Block content (unused).
+ * @var WP_Block $block      Block instance.
+ *
+ * @package BeplusAdvancedSwatchesForWoocommerce
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$product_id = isset( $attributes['productId'] ) ? absint( $attributes['productId'] ) : 0;
+
+// Fall back to the current product inside a product context.
+if ( ! $product_id ) {
+	$product_id = (int) get_the_ID();
+}
+
+$product = $product_id ? wc_get_product( $product_id ) : null;
+if ( ! $product || ! $product->is_type( 'variable' ) ) {
+	// Only show a message to editors/admins; output nothing for visitors.
+	if ( current_user_can( 'edit_products' ) ) {
+		echo '<p class="bpaswc-block-placeholder">' . esc_html__( 'Select a variable product to display its swatches.', 'beplus-advanced-swatches-for-woocommerce' ) . '</p>';
+	}
+	return;
+}
+
+if ( ! empty( $attributes['showLabel'] ) ) {
+	// Label visibility is controlled by global settings; blocks inherit them.
+	$GLOBALS['bpaswc_block_show_label'] = true; // Reserved for future per-block override.
+}
+
+$renderer = beplus_advanced_swatches_for_woocommerce_container()->get( 'BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchRenderer' );
+$html     = $renderer->render_swatches( $product_id, 'single' );
+
+$wrapper_attributes = get_block_wrapper_attributes( array( 'class' => 'bpaswc-block-product-swatches' ) );
+
+echo '<div ' . $wrapper_attributes . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-generated attributes.
+echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped within the renderer.
+echo '</div>';
