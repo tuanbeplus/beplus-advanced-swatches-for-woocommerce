@@ -74,15 +74,22 @@ class TermMeta extends AbstractModule {
 			return;
 		}
 
-		wp_enqueue_media();
-		wp_enqueue_style( 'wp-color-picker' );
-		wp_enqueue_script( 'wp-color-picker' );
+		$type = $this->get_taxonomy_swatch_type( $taxonomy );
 
-		// Immediate fallback init to ensure color picker widget displays reliably.
-		wp_add_inline_script(
-			'wp-color-picker',
-			'jQuery(document).ready(function($){ if($.fn.wpColorPicker){ $(".bpaswc-color-picker").wpColorPicker(); } });'
-		);
+		if ( 'image' === $type ) {
+			wp_enqueue_media();
+		}
+
+		if ( 'color' === $type ) {
+			wp_enqueue_style( 'wp-color-picker' );
+			wp_enqueue_script( 'wp-color-picker' );
+
+			// Immediate fallback init to ensure color picker widget displays reliably.
+			wp_add_inline_script(
+				'wp-color-picker',
+				'jQuery(document).ready(function($){ if($.fn.wpColorPicker){ $(".bpaswc-color-picker").wpColorPicker(); } });'
+			);
+		}
 
 		$plugin_dir  = dirname( __DIR__, 2 ) . '/';
 		$plugin_url  = plugin_dir_url( dirname( __DIR__ ) );
@@ -92,7 +99,7 @@ class TermMeta extends AbstractModule {
 			wp_enqueue_style(
 				'bpaswc-admin',
 				$plugin_url . 'admin/css/admin.css',
-				array( 'wp-color-picker' ),
+				'color' === $type ? array( 'wp-color-picker' ) : array(),
 				(string) filemtime( $admin_style )
 			);
 		}
@@ -134,33 +141,45 @@ class TermMeta extends AbstractModule {
 	 * @return void
 	 */
 	public function render_add_form_fields( string $taxonomy ): void {
+		$type = $this->get_taxonomy_swatch_type( $taxonomy );
 		wp_nonce_field( 'bpaswc_term_meta_action', 'bpaswc_term_meta_nonce' );
-		?>
-		<div class="form-field bpaswc-term-field bpaswc-term-field--color">
-			<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			<input type="text" name="<?php echo esc_attr( self::META_COLOR ); ?>" id="bpaswc-term-color" class="bpaswc-color-picker" value="#000000" data-default-color="#000000">
-			<p class="description"><?php echo esc_html__( 'Choose color for Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-		</div>
 
-		<div class="form-field bpaswc-term-field bpaswc-term-field--image">
-			<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			<div class="bpaswc-term-image-wrapper">
-				<input type="hidden" name="<?php echo esc_attr( self::META_IMAGE ); ?>" id="bpaswc-term-image" value="">
-				<div class="bpaswc-term-image-preview" style="display:none; margin-bottom:8px;">
-					<img src="" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
-					<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
-				</div>
-				<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+		if ( 'color' === $type ) {
+			?>
+			<div class="form-field bpaswc-term-field bpaswc-term-field--color">
+				<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				<input type="text" name="<?php echo esc_attr( self::META_COLOR ); ?>" id="bpaswc-term-color" class="bpaswc-color-picker" value="#000000" data-default-color="#000000">
+				<p class="description"><?php echo esc_html__( 'Choose color for Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</div>
-			<p class="description"><?php echo esc_html__( 'Thumbnail image for Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-		</div>
+			<?php
+		}
 
-		<div class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
-			<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			<input type="text" name="<?php echo esc_attr( self::META_TOOLTIP ); ?>" id="bpaswc-term-tooltip" value="">
-			<p class="description"><?php echo esc_html__( 'Leave empty to use term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-		</div>
-		<?php
+		if ( 'image' === $type ) {
+			?>
+			<div class="form-field bpaswc-term-field bpaswc-term-field--image">
+				<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				<div class="bpaswc-term-image-wrapper">
+					<input type="hidden" name="<?php echo esc_attr( self::META_IMAGE ); ?>" id="bpaswc-term-image" value="">
+					<div class="bpaswc-term-image-preview" style="display:none; margin-bottom:8px;">
+						<img src="" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
+						<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+					</div>
+					<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+				</div>
+				<p class="description"><?php echo esc_html__( 'Thumbnail image for Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</div>
+			<?php
+		}
+
+		if ( $this->supports_tooltip( $type ) ) {
+			?>
+			<div class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
+				<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				<input type="text" name="<?php echo esc_attr( self::META_TOOLTIP ); ?>" id="bpaswc-term-tooltip" value="">
+				<p class="description"><?php echo esc_html__( 'Leave empty to use term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</div>
+			<?php
+		}
 	}
 
 	/**
@@ -171,50 +190,62 @@ class TermMeta extends AbstractModule {
 	 * @return void
 	 */
 	public function render_edit_form_fields( \WP_Term $term, string $taxonomy ): void {
+		$type      = $this->get_taxonomy_swatch_type( $taxonomy );
 		$color     = get_term_meta( $term->term_id, self::META_COLOR, true ) ?: '#000000';
 		$image_id  = absint( get_term_meta( $term->term_id, self::META_IMAGE, true ) );
 		$tooltip   = get_term_meta( $term->term_id, self::META_TOOLTIP, true ) ?: '';
 		$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
 
 		wp_nonce_field( 'bpaswc_term_meta_action', 'bpaswc_term_meta_nonce' );
-		?>
-		<tr class="form-field bpaswc-term-field bpaswc-term-field--color">
-			<th scope="row">
-				<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			</th>
-			<td>
-				<input type="text" name="<?php echo esc_attr( self::META_COLOR ); ?>" id="bpaswc-term-color" class="bpaswc-color-picker" value="<?php echo esc_attr( $color ); ?>" data-default-color="#000000">
-				<p class="description"><?php echo esc_html__( 'Choose color for Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-			</td>
-		</tr>
 
-		<tr class="form-field bpaswc-term-field bpaswc-term-field--image">
-			<th scope="row">
-				<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			</th>
-			<td>
-				<div class="bpaswc-term-image-wrapper">
-					<input type="hidden" name="<?php echo esc_attr( self::META_IMAGE ); ?>" id="bpaswc-term-image" value="<?php echo esc_attr( (string) $image_id ); ?>">
-					<div class="bpaswc-term-image-preview" style="<?php echo $image_url ? 'margin-bottom:8px;' : 'display:none; margin-bottom:8px;'; ?>">
-						<img src="<?php echo esc_url( $image_url ); ?>" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
-						<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+		if ( 'color' === $type ) {
+			?>
+			<tr class="form-field bpaswc-term-field bpaswc-term-field--color">
+				<th scope="row">
+					<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				</th>
+				<td>
+					<input type="text" name="<?php echo esc_attr( self::META_COLOR ); ?>" id="bpaswc-term-color" class="bpaswc-color-picker" value="<?php echo esc_attr( $color ); ?>" data-default-color="#000000">
+					<p class="description"><?php echo esc_html__( 'Choose color for Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+				</td>
+			</tr>
+			<?php
+		}
+
+		if ( 'image' === $type ) {
+			?>
+			<tr class="form-field bpaswc-term-field bpaswc-term-field--image">
+				<th scope="row">
+					<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				</th>
+				<td>
+					<div class="bpaswc-term-image-wrapper">
+						<input type="hidden" name="<?php echo esc_attr( self::META_IMAGE ); ?>" id="bpaswc-term-image" value="<?php echo esc_attr( (string) $image_id ); ?>">
+						<div class="bpaswc-term-image-preview" style="<?php echo $image_url ? 'margin-bottom:8px;' : 'display:none; margin-bottom:8px;'; ?>">
+							<img src="<?php echo esc_url( $image_url ); ?>" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
+							<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+						</div>
+						<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 					</div>
-					<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
-				</div>
-				<p class="description"><?php echo esc_html__( 'Thumbnail image for Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-			</td>
-		</tr>
+					<p class="description"><?php echo esc_html__( 'Thumbnail image for Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+				</td>
+			</tr>
+			<?php
+		}
 
-		<tr class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
-			<th scope="row">
-				<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-			</th>
-			<td>
-				<input type="text" name="<?php echo esc_attr( self::META_TOOLTIP ); ?>" id="bpaswc-term-tooltip" value="<?php echo esc_attr( $tooltip ); ?>" class="regular-text">
-				<p class="description"><?php echo esc_html__( 'Leave empty to use the standard term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
-			</td>
-		</tr>
-		<?php
+		if ( $this->supports_tooltip( $type ) ) {
+			?>
+			<tr class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
+				<th scope="row">
+					<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+				</th>
+				<td>
+					<input type="text" name="<?php echo esc_attr( self::META_TOOLTIP ); ?>" id="bpaswc-term-tooltip" value="<?php echo esc_attr( $tooltip ); ?>" class="regular-text">
+					<p class="description"><?php echo esc_html__( 'Leave empty to use the standard term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+				</td>
+			</tr>
+			<?php
+		}
 	}
 
 	/**
@@ -290,19 +321,20 @@ class TermMeta extends AbstractModule {
 			return $content;
 		}
 
+		$term = get_term( $term_id );
+		$type = ( $term instanceof \WP_Term ) ? $this->get_taxonomy_swatch_type( $term->taxonomy ) : 'select';
+
 		$color    = get_term_meta( $term_id, self::META_COLOR, true );
 		$image_id = absint( get_term_meta( $term_id, self::META_IMAGE, true ) );
 
 		$output = '<div style="display:flex; align-items:center; gap:8px;">';
 
-		if ( $color ) {
+		if ( 'color' === $type && $color ) {
 			$output .= sprintf(
 				'<span title="%1$s" style="display:inline-block; width:22px; height:22px; border-radius:50%%; background-color:%1$s; border:1px solid #ccc;"></span>',
 				esc_attr( $color )
 			);
-		}
-
-		if ( $image_id ) {
+		} elseif ( 'image' === $type && $image_id ) {
 			$img_url = wp_get_attachment_image_url( $image_id, 'thumbnail' );
 			if ( $img_url ) {
 				$output .= sprintf(
@@ -310,13 +342,40 @@ class TermMeta extends AbstractModule {
 					esc_url( $img_url )
 				);
 			}
-		}
-
-		if ( ! $color && ! $image_id ) {
+		} elseif ( 'button' === $type && $term instanceof \WP_Term ) {
+			$output .= sprintf(
+				'<span style="display:inline-block; padding:2px 8px; border:1px solid #ccc; border-radius:3px; font-size:12px;">%s</span>',
+				esc_html( $term->name )
+			);
+		} else {
 			$output .= '<span style="color:#999;">—</span>';
 		}
 
 		$output .= '</div>';
 		return $output;
+	}
+
+	/**
+	 * Resolved swatch type for an attribute taxonomy.
+	 *
+	 * Uses the attribute's own type, then the global default.
+	 *
+	 * @param string $taxonomy Taxonomy name, e.g. pa_color.
+	 * @return string color|image|button|select
+	 */
+	private function get_taxonomy_swatch_type( string $taxonomy ): string {
+		$type = AttributeConfig::get_swatch_type_for_taxonomy( $taxonomy );
+
+		return in_array( $type, array( 'color', 'image', 'button', 'select' ), true ) ? $type : 'select';
+	}
+
+	/**
+	 * Whether this swatch type shows a hover tooltip.
+	 *
+	 * @param string $type Swatch type slug.
+	 * @return bool
+	 */
+	private function supports_tooltip( string $type ): bool {
+		return in_array( $type, array( 'color', 'image', 'button' ), true );
 	}
 }

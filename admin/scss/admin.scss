@@ -27,16 +27,16 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 		box-sizing: border-box;
 	}
 
-	// Header.
+	// Header. Banner is set inline so the plugin URL stays correct.
 	&__header {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 16px;
-		padding: 22px 26px;
+		min-height: 180px;
+		padding: 28px 32px;
 		margin-bottom: 18px;
 		border-radius: $bpaswc-admin-radius;
-		background: linear-gradient(135deg, $bpaswc-admin-accent 0%, $bpaswc-admin-accent-dark 100%);
+		background-color: #6d4bc6;
+		background-repeat: no-repeat;
+		background-position: center;
+		background-size: cover;
 		color: #fff;
 		box-shadow: 0 4px 12px rgba(127, 84, 179, 0.25);
 	}
@@ -56,7 +56,8 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 	}
 
 	&__badge {
-		flex: 0 0 auto;
+		display: inline-block;
+		margin-top: 20px;
 		padding: 4px 12px;
 		border-radius: 999px;
 		background: rgba(255, 255, 255, 0.18);
@@ -101,6 +102,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 			color: $bpaswc-admin-accent;
 			background: rgba(127, 84, 179, 0.08);
 			box-shadow: none;
+			border-radius: 6px;
 		}
 
 		&.is-active {
@@ -221,7 +223,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 .bpaswc-shape-options {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 14px;
+	gap: 32px;
 }
 
 .bpaswc-shape-option {
@@ -663,7 +665,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 		}
 	}
 
-	// Show only the column relevant to the selected swatch type.
+	// Show only the field that matches the selected swatch type.
 	.bpaswc-attr-card {
 		&[data-bpaswc-effective='image'] {
 			.bpaswc-col--color {
@@ -671,10 +673,15 @@ $bpaswc-admin-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 			}
 		}
 
-		&[data-bpaswc-effective='color'],
+		&[data-bpaswc-effective='color'] {
+			.bpaswc-col--image {
+				display: none;
+			}
+		}
+
 		&[data-bpaswc-effective='button'],
 		&[data-bpaswc-effective='select'] {
-			.bpaswc-col--image {
+			.bpaswc-terms-table {
 				display: none;
 			}
 		}

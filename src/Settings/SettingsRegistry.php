@@ -319,7 +319,7 @@ class SettingsRegistry extends AbstractModule {
 		$active_tab = $this->get_requested_tab();
 		?>
 		<div class="wrap bpaswc-settings">
-			<div class="bpaswc-settings__header">
+			<div class="bpaswc-settings__header" style="background-image:url(<?php echo esc_url( BEPLUS_ADVANCED_SWATCHES_FOR_WOOCOMMERCE_PLUGIN_URL . 'assets/img/swatches-banner.webp' ); ?>);">
 				<div class="bpaswc-settings__title-group">
 					<h1 class="bpaswc-settings__title"><?php echo esc_html__( 'Advanced Swatches Settings', 'beplus-advanced-swatches-for-woocommerce' ); ?></h1>
 					<p class="bpaswc-settings__subtitle">
@@ -419,13 +419,12 @@ class SettingsRegistry extends AbstractModule {
 					</tr>
 					<tr>
 						<th scope="row">
-							<label><?php echo esc_html__( 'Swatch Dimensions (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+							<label><?php echo __( 'Swatch Dimensions <br> (Width x Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 						</th>
 						<td>
 							<div class="bpaswc-dimension-group">
 								<div class="bpaswc-input-with-unit">
 									<input type="number" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[swatch_width]" value="<?php echo esc_attr( (string) $width ); ?>" min="12" max="120" class="small-text">
-									<span class="bpaswc-unit">px</span>
 								</div>
 								<span class="bpaswc-dimension-x">×</span>
 								<div class="bpaswc-input-with-unit">
