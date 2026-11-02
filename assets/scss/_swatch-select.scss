@@ -35,6 +35,7 @@
 
 		&:focus {
 			border-color: $bpaswc-md-primary;
+
 			// MD3 focus: primary border reinforced with a 1px inner ring.
 			box-shadow: inset 0 0 0 1px $bpaswc-md-primary;
 			outline: none;

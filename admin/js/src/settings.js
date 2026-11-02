@@ -6,7 +6,6 @@
  * @package BeplusAdvancedSwatchesForWoocommerce
  */
 
-/* global bpaswcAdmin, wp */
 const $ = require( 'jquery' );
 
 ( function ( $ ) {

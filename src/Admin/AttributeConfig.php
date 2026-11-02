@@ -71,7 +71,7 @@ class AttributeConfig extends AbstractModule {
 	 * @return void
 	 */
 	public function render_edit_attribute_fields(): void {
-		$attr_id = absint( $_GET['edit'] ?? 0 );
+		$attr_id = isset( $_GET['edit'] ) ? absint( wp_unslash( $_GET['edit'] ) ) : 0;
 		if ( ! $attr_id ) {
 			return;
 		}
@@ -131,13 +131,15 @@ class AttributeConfig extends AbstractModule {
 		}
 
 		$valid_types = array( 'default', 'color', 'image', 'button', 'select' );
-		if ( isset( $_POST['bpaswc_swatch_type'] ) && in_array( $_POST['bpaswc_swatch_type'], $valid_types, true ) ) {
-			update_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_type'] ) ) );
+		$type        = isset( $_POST['bpaswc_swatch_type'] ) ? sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_type'] ) ) : '';
+		if ( in_array( $type, $valid_types, true ) ) {
+			update_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, $type );
 		}
 
 		$valid_shapes = array( 'default', 'round', 'square', 'rounded' );
-		if ( isset( $_POST['bpaswc_swatch_shape'] ) && in_array( $_POST['bpaswc_swatch_shape'], $valid_shapes, true ) ) {
-			update_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_shape'] ) ) );
+		$shape        = isset( $_POST['bpaswc_swatch_shape'] ) ? sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_shape'] ) ) : '';
+		if ( in_array( $shape, $valid_shapes, true ) ) {
+			update_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, $shape );
 		}
 	}
 

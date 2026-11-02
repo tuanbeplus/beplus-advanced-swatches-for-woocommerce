@@ -65,9 +65,30 @@ class ProductLoop extends AbstractModule {
 		$renderer = $this->container->get( SwatchRenderer::class );
 		$html     = $renderer->render_swatches( (int) $product_id, 'loop' );
 
-		if ( '' !== $html ) {
-			echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped within the renderer.
+		if ( '' === $html ) {
+			return;
 		}
+
+		// Wrap in the loop partial so CSS/JS can target .bpaswc-loop-swatches.
+		ob_start();
+		beplus_advanced_swatches_for_woocommerce_get_template(
+			'partials/loop-swatches.php',
+			array(
+				'product_id' => (int) $product_id,
+				'html'       => $html,
+			)
+		);
+		$wrapped = (string) ob_get_clean();
+
+		if ( '' === trim( $wrapped ) ) {
+			$wrapped = sprintf(
+				'<div class="bpaswc-loop-swatches" data-product-id="%d">%s</div>',
+				(int) $product_id,
+				$html
+			);
+		}
+
+		echo $wrapped; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped within the renderer/partial.
 	}
 
 	/**

@@ -9,6 +9,7 @@
 namespace BeplusAdvancedSwatchesForWoocommerce\Styling;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+use BeplusAdvancedSwatchesForWoocommerce\Settings\SettingsRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -35,6 +36,12 @@ class StylingModule extends AbstractModule {
 	 * @return void
 	 */
 	public function add_inline_style(): void {
+		// The swatches stylesheet is frontend-only; avoid attaching inline CSS
+		// to a handle that does not exist in the admin.
+		if ( ! wp_style_is( 'bpaswc-swatches', 'enqueued' ) ) {
+			return;
+		}
+
 		$css = $this->get_css();
 
 		if ( '' === $css ) {
@@ -51,7 +58,7 @@ class StylingModule extends AbstractModule {
 	 */
 	public function get_css(): string {
 		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
-		$defaults = $this->get_defaults();
+		$defaults = SettingsRegistry::get_defaults();
 
 		$width        = absint( $settings['swatch_width'] ?? $defaults['swatch_width'] );
 		$height       = absint( $settings['swatch_height'] ?? $defaults['swatch_height'] );
@@ -166,40 +173,4 @@ class StylingModule extends AbstractModule {
 		return str_replace( array( ';', '{', '}', '<', '>' ), '', $value );
 	}
 
-	/**
-	 * Default values, mirroring the settings registry.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function get_defaults(): array {
-		return array(
-			'swatch_width'          => 36,
-			'swatch_height'         => 36,
-			'swatch_shape'          => 'round',
-			'swatch_border_radius'  => 5,
-			'spacing_between'       => 8,
-			'spacing_group'         => 16,
-			'selected_border_width' => 2,
-			'selected_style'        => 'border',
-			'selected_border_color' => '#000000',
-			'selected_ring_color'   => '#000000',
-			'out_of_stock_opacity'  => 0.4,
-			'tooltip_bg_color'      => '#333333',
-			'tooltip_text_color'    => '#FFFFFF',
-			'font_size_label'       => 15,
-			'font_size_clear'       => 14,
-			'font_size_tooltip'     => 13,
-			'font_size_swatch'      => 14,
-			'font_size_select'      => 16,
-			'font_size_more'        => 13,
-			'font_size_image'       => 12,
-			'colors'                => array(
-				'swatch_border'       => '#DDDDDD',
-				'swatch_hover_border' => '#999999',
-				'swatch_bg'           => '#FFFFFF',
-				'label_text'          => '#333333',
-				'clear_link'          => '#0073aa',
-			),
-		);
-	}
 }

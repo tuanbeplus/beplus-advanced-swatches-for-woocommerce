@@ -2,7 +2,7 @@
 Contributors: beplusthemes
 Tags: woocommerce, swatches, color swatches, variation swatches, product attributes
 Requires at least: 6.5
-Tested up to: 6.7
+Tested up to: 7.1
 Requires PHP: 7.4
 Stable tag: 1.0.0
 License: GPLv2 or later
@@ -29,7 +29,7 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 * **Tooltips** — optional hover/focus tooltips with custom background and text colors
 * **Out-of-stock styling** — visually mark unavailable variations (dimmed, blurred, or crossed out)
 * **Auto-select first available** — optionally preselect the first in-stock variation
-* **AJAX image swap on hover** — preview a variation's image when hovering its swatch in the loop
+* **Variation image preview** — swap the loop thumbnail when hovering a swatch with a variation image
 * **Clear selection link** — let shoppers reset a chosen attribute
 * **Gutenberg block** — a "Product Swatches" block for use in any block template
 * **Template override system** — copy templates into your theme to customize markup
@@ -54,6 +54,7 @@ The plugin is built around a service container with PSR-4 autoloading. All hooks
 * `beplus_advanced_swatches_for_woocommerce_template_paths` — register additional template lookup paths.
 * `beplus_advanced_swatches_for_woocommerce_load_frontend_assets` — conditionally control front-end asset loading.
 * `beplus_advanced_swatches_for_woocommerce_load_admin_assets` — conditionally control admin asset loading.
+* `beplus_advanced_swatches_for_woocommerce_inline_css` — modify the generated CSS custom properties.
 
 **Actions**
 
@@ -97,13 +98,6 @@ Use the `[beplus_product_swatches]` shortcode, the "Product Swatches" Gutenberg 
 
 Yes. Implement `BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\SwatchTypeInterface` and register it through the `beplus_advanced_swatches.swatch_types` filter.
 
-== Screenshots ==
-
-1. Settings page — General tab.
-2. Color swatches replacing the variation dropdown on a single product.
-3. Image swatches displayed on the product loop.
-4. Attribute term configuration with color, image, and tooltip fields.
-
 == Changelog ==
 
 = 1.0.0 =
@@ -111,7 +105,7 @@ Yes. Implement `BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\SwatchTypeIn
 * Color, Image, Button, and Select swatch types.
 * Configurable width, height, and shape (round, square, rounded).
 * Single product and product loop integration with configurable loop position.
-* Tooltips, out-of-stock styling, auto-select, and AJAX hover image swap.
+* Tooltips, out-of-stock styling, auto-select, and hover variation image preview.
 * Gutenberg block, template override system, and full developer hook set.
 
 == Upgrade Notice ==

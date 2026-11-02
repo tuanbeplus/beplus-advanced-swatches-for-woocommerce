@@ -16,6 +16,7 @@
 	color: $bpaswc-label-color;
 	font-family: $bpaswc-md-font;
 	cursor: pointer;
+
 	// NOTE: overflow stays visible so the absolutely-positioned tooltip can
 	// escape the swatch box. Inner colour/image layers round themselves via
 	// `border-radius: inherit`; disabled states re-clip the strike-through.
@@ -34,6 +35,7 @@
 
 	&:focus-visible {
 		outline: none;
+
 		// MD3 focus indicator: a primary ring separated by a surface-coloured gap.
 		box-shadow: 0 0 0 2px $bpaswc-md-surface, 0 0 0 4px $bpaswc-md-primary;
 	}

@@ -275,12 +275,19 @@ class ProductEditor extends AbstractModule {
 		if ( isset( $_POST['bpaswc_product_attrs'] ) && is_array( $_POST['bpaswc_product_attrs'] ) ) {
 			$raw_attrs = wp_unslash( $_POST['bpaswc_product_attrs'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			foreach ( $raw_attrs as $attr_name => $attr_payload ) {
-				$attr_clean = sanitize_text_field( $attr_name );
-				$attr_type  = isset( $attr_payload['type'] ) && in_array( $attr_payload['type'], $valid_types, true )
-					? sanitize_text_field( $attr_payload['type'] )
+				if ( ! is_array( $attr_payload ) ) {
+					continue;
+				}
+
+				$attr_clean = sanitize_text_field( (string) $attr_name );
+				$raw_type   = isset( $attr_payload['type'] ) && is_string( $attr_payload['type'] ) ? $attr_payload['type'] : '';
+				$raw_shape  = isset( $attr_payload['shape'] ) && is_string( $attr_payload['shape'] ) ? $attr_payload['shape'] : '';
+
+				$attr_type = in_array( $raw_type, $valid_types, true )
+					? sanitize_text_field( $raw_type )
 					: 'default';
-				$attr_shape = isset( $attr_payload['shape'] ) && in_array( $attr_payload['shape'], $valid_shapes, true )
-					? sanitize_text_field( $attr_payload['shape'] )
+				$attr_shape = in_array( $raw_shape, $valid_shapes, true )
+					? sanitize_text_field( $raw_shape )
 					: 'default';
 
 				// Optional per-attribute pixel size (0 = inherit global swatch size).
@@ -292,10 +299,15 @@ class ProductEditor extends AbstractModule {
 				$terms_data = array();
 				if ( ! empty( $attr_payload['terms'] ) && is_array( $attr_payload['terms'] ) ) {
 					foreach ( $attr_payload['terms'] as $term_slug => $term_payload ) {
-						$slug_clean = sanitize_text_field( $term_slug );
-						$color      = isset( $term_payload['color'] ) ? sanitize_text_field( $term_payload['color'] ) : '';
+						if ( ! is_array( $term_payload ) ) {
+							continue;
+						}
+
+						$slug_clean = sanitize_text_field( (string) $term_slug );
+						$raw_color  = isset( $term_payload['color'] ) && is_string( $term_payload['color'] ) ? $term_payload['color'] : '';
+						$color      = sanitize_hex_color( $raw_color ) ?: '';
 						$image_id   = isset( $term_payload['image_id'] ) ? absint( $term_payload['image_id'] ) : 0;
-						$image_url  = isset( $term_payload['image_url'] ) ? esc_url_raw( $term_payload['image_url'] ) : '';
+						$image_url  = isset( $term_payload['image_url'] ) ? esc_url_raw( (string) $term_payload['image_url'] ) : '';
 
 						$terms_data[ $slug_clean ] = array(
 							'image_id'  => $image_id,

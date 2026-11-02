@@ -83,7 +83,7 @@ class VariationHandler extends AbstractModule {
 	public function ajax_get_availability(): void {
 		check_ajax_referer( 'bpaswc_frontend', 'nonce' );
 
-		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0;
+		$product_id = isset( $_POST['product_id'] ) ? absint( wp_unslash( $_POST['product_id'] ) ) : 0;
 		if ( ! $product_id ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid product.', 'beplus-advanced-swatches-for-woocommerce' ) ), 400 );
 		}

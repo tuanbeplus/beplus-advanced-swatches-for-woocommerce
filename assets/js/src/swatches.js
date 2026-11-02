@@ -8,10 +8,9 @@
  * @package BeplusAdvancedSwatchesForWoocommerce
  */
 
-/* global bpaswcData */
 const $ = require( 'jquery' );
 
-( function ( $bpaswc ) {
+( function () {
 	'use strict';
 
 	const data = window.bpaswcData || {};
@@ -100,13 +99,92 @@ const $ = require( 'jquery' );
 				.attr( 'style', 'display:none !important;' );
 		}
 
-		// 3. Hide WooCommerce's default reset variations clear CTA.
+		// 3. Only hide the global reset CTA when every attribute is a swatch.
 		const $form = $group.closest( '.variations_form' );
-		if ( $form.length ) {
-			$form.find( '.reset_variations' )
-				.addClass( 'bpaswc-reset--hidden' )
-				.attr( 'style', 'display:none !important; visibility:hidden !important;' );
+		updateResetVisibility( $form );
+	}
+
+	/**
+	 * Show WooCommerce's reset link only when a native dropdown remains visible.
+	 *
+	 * @param {jQuery} $form Variations form.
+	 */
+	function updateResetVisibility( $form ) {
+		if ( ! $form || ! $form.length ) {
+			return;
 		}
+
+		let hasVisibleNative = false;
+		$form.find( 'select[name^="attribute_"]' ).each( function () {
+			const $select = $( this );
+			if ( ! $select.hasClass( 'bpaswc-select--hidden' ) && $select.css( 'display' ) !== 'none' ) {
+				hasVisibleNative = true;
+				return false;
+			}
+		} );
+
+		const $reset = $form.find( '.reset_variations' );
+		if ( hasVisibleNative || ! data.showClear ) {
+			// Keep WooCommerce's reset CTA when a native dropdown remains, or
+			// when the plugin's per-attribute clear links are disabled (otherwise
+			// shoppers would have no way to clear the whole form).
+			$reset.removeClass( 'bpaswc-reset--hidden' ).css( { display: '', visibility: '' } );
+		} else {
+			$reset.addClass( 'bpaswc-reset--hidden' ).css( { display: 'none', visibility: 'hidden' } );
+		}
+	}
+
+	/**
+	 * Mirror WooCommerce's per-option disabled state onto swatch items.
+	 *
+	 * WooCommerce disables <option> elements as the shopper changes other
+	 * attributes; without this the swatches would stay clickable and could
+	 * select an unavailable combination.
+	 *
+	 * @param {jQuery} $groups Swatch group(s) to refresh.
+	 */
+	function syncAvailability( $groups ) {
+		$groups.each( function () {
+			const $group = $( this );
+			const attribute = $group.data( 'attribute' );
+			if ( ! attribute ) {
+				return;
+			}
+
+			const $select = findNativeSelect( $group, String( attribute ) );
+			if ( ! $select.length ) {
+				return;
+			}
+
+			const availability = {};
+			$select.find( 'option' ).each( function () {
+				const value = String( $( this ).val() );
+				if ( '' !== value ) {
+					availability[ value ] = ! $( this ).prop( 'disabled' );
+				}
+			} );
+
+			$group.find( '.bpaswc-swatch-item' ).each( function () {
+				const $swatch = $( this );
+				const value = String( $swatch.data( 'value' ) );
+				if ( ! Object.prototype.hasOwnProperty.call( availability, value ) ) {
+					return;
+				}
+
+				const available = availability[ value ];
+				$swatch
+					.toggleClass( 'bpaswc-swatch-item--disabled', ! available )
+					.toggleClass( 'bpaswc-swatch-item--out-of-stock', ! available )
+					.attr( 'aria-disabled', available ? null : 'true' )
+					.attr( 'tabindex', available ? '0' : '-1' );
+
+				if ( ! available ) {
+					$swatch
+						.removeClass( 'bpaswc-swatch-item--selected' )
+						.attr( 'aria-pressed', 'false' );
+				}
+			} );
+		} );
 	}
 
 	/**
@@ -190,59 +268,66 @@ const $ = require( 'jquery' );
 
 	const SingleSwatches = {
 		init: function () {
-				$( document ).on(
-					'click.bpaswc',
-					'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
-					this.onClick.bind( this )
-				);
-	
-				$( document ).on(
-					'keydown.bpaswc',
-					'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
-					this.onKeydown.bind( this )
-				);
-	
-				$( document ).on( 'click.bpaswc', '.bpaswc-swatch-clear', this.onClear.bind( this ) );
-	
-				// Hide native WooCommerce controls for every rendered swatch group.
-				this.hideNativeElements();
-	
-				// Re-hide after WooCommerce updates variation values, checks, or shows variations.
-				$( document ).on(
-					'woocommerce_update_variation_values.bpaswc check_variations.bpaswc show_variation.bpaswc',
-					'.variations_form',
-					function () {
-						const $form = $( this );
-						$form.find( '.bpaswc-swatch-group' ).each( function () {
-							hideNativeElements( $( this ) );
-						} );
-						$form.find( '.reset_variations' )
-							.addClass( 'bpaswc-reset--hidden' )
-							.attr( 'style', 'display:none !important; visibility:hidden !important;' );
-					}
-				);
-	
-				// Keep swatch state in sync when WooCommerce resets the form.
-				$( document ).on( 'reset_data', '.variations_form', function () {
-					$( this )
-						.find( '.bpaswc-swatch-item' )
-						.removeClass( 'bpaswc-swatch-item--selected' )
-						.attr( 'aria-pressed', 'false' );
-				} );
-	
-				if ( data.autoSelectFirst ) {
-					this.autoSelectFirst();
+			$( document ).on(
+				'click.bpaswc',
+				'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
+				this.onClick.bind( this )
+			);
+
+			$( document ).on(
+				'keydown.bpaswc',
+				'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
+				this.onKeydown.bind( this )
+			);
+
+			$( document ).on( 'click.bpaswc', '.bpaswc-swatch-clear', this.onClear.bind( this ) );
+
+			// Hide native WooCommerce controls for every rendered swatch group.
+			this.hideNativeElements();
+
+			// Re-hide after WooCommerce updates variation values, checks, or shows variations.
+			$( document ).on(
+				'woocommerce_update_variation_values.bpaswc check_variations.bpaswc show_variation.bpaswc',
+				'.variations_form',
+				function () {
+					const $form = $( this );
+					const $groups = $form.find( '.bpaswc-swatch-group' );
+
+					$groups.each( function () {
+						hideNativeElements( $( this ) );
+					} );
+
+					syncAvailability( $groups );
+					updateResetVisibility( $form );
 				}
-			},
-	
-			hideNativeElements: function () {
-				$( '.bpaswc-swatch-group' ).each( function () {
-					hideNativeElements( $( this ) );
-				} );
-				$( '.variations_form .reset_variations' )
-					.addClass( 'bpaswc-reset--hidden' )
-					.attr( 'style', 'display:none !important; visibility:hidden !important;' );
-			},
+			);
+
+			// Keep swatch state in sync when WooCommerce resets the form.
+			$( document ).on( 'reset_data', '.variations_form', function () {
+				const $form = $( this );
+				$form.find( '.bpaswc-swatch-item' )
+					.removeClass( 'bpaswc-swatch-item--selected' )
+					.attr( 'aria-pressed', 'false' );
+
+				syncAvailability( $form.find( '.bpaswc-swatch-group' ) );
+				updateResetVisibility( $form );
+			} );
+
+			syncAvailability( $( '.bpaswc-swatch-group' ) );
+
+			if ( data.autoSelectFirst ) {
+				this.autoSelectFirst();
+			}
+		},
+
+		hideNativeElements: function () {
+			$( '.bpaswc-swatch-group' ).each( function () {
+				hideNativeElements( $( this ) );
+			} );
+			$( '.variations_form' ).each( function () {
+				updateResetVisibility( $( this ) );
+			} );
+		},
 
 		onKeydown: function ( e ) {
 			if ( e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32 ) {
@@ -284,6 +369,12 @@ const $ = require( 'jquery' );
 		autoSelectFirst: function () {
 			$( '.bpaswc-swatch-group' ).each( function () {
 				const $group = $( this );
+
+				// Re-read WooCommerce's option states after the previous group's
+				// selection; otherwise a now-unavailable first option could be
+				// chosen, producing an invalid variation combination.
+				syncAvailability( $group );
+
 				const $first = $group
 					.find( '.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)' )
 					.first();
@@ -304,6 +395,31 @@ const $ = require( 'jquery' );
 
 			$( document ).on( 'mouseenter.bpaswc focusin.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item', this.onHover.bind( this ) );
 			$( document ).on( 'mouseleave.bpaswc focusout.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item', this.onLeave.bind( this ) );
+			$( document ).on( 'click.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)', this.onClick.bind( this ) );
+		},
+
+		onClick: function ( e ) {
+			e.preventDefault();
+
+			const $swatch = $( e.currentTarget );
+			const $wrapper = $swatch.closest( '.bpaswc-loop-swatches' );
+			let url = $wrapper.data( 'product-url' );
+
+			if ( ! url ) {
+				return;
+			}
+
+			// Preselect the matching variation on the product page.
+			const $group = $swatch.closest( '.bpaswc-swatch-group' );
+			const attribute = $group.data( 'attribute' );
+			const value = $swatch.data( 'value' );
+
+			if ( attribute && value ) {
+				url += ( url.indexOf( '?' ) === -1 ? '?' : '&' ) +
+					encodeURIComponent( String( attribute ) ) + '=' + encodeURIComponent( String( value ) );
+			}
+
+			window.location.href = url;
 		},
 
 		onHover: function ( e ) {
@@ -346,8 +462,16 @@ const $ = require( 'jquery' );
 	/**
 	 * Public API.
 	 */
+	let initialized = false;
 	const api = {
 		init: function () {
+			// Idempotent: delegated handlers are bound to document, so a second
+			// call (e.g. from the block view script) must not add duplicates.
+			if ( initialized ) {
+				return;
+			}
+
+			initialized = true;
 			SingleSwatches.init();
 			LoopSwatches.init();
 		},
@@ -358,4 +482,4 @@ const $ = require( 'jquery' );
 	$( function () {
 		api.init();
 	} );
-} )( $ );
+} )();

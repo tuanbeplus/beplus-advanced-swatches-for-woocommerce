@@ -20,7 +20,7 @@ if ( ! $product_id ) {
 	$product_id = (int) get_the_ID();
 }
 
-$product = $product_id ? wc_get_product( $product_id ) : null;
+$product = ( function_exists( 'wc_get_product' ) && $product_id ) ? wc_get_product( $product_id ) : null;
 if ( ! $product || ! $product->is_type( 'variable' ) ) {
 	// Only show a message to editors/admins; output nothing for visitors.
 	if ( current_user_can( 'edit_products' ) ) {
@@ -29,13 +29,20 @@ if ( ! $product || ! $product->is_type( 'variable' ) ) {
 	return;
 }
 
-if ( ! empty( $attributes['showLabel'] ) ) {
-	// Label visibility is controlled by global settings; blocks inherit them.
-	$GLOBALS['bpaswc_block_show_label'] = true; // Reserved for future per-block override.
+$renderer = beplus_advanced_swatches_for_woocommerce_container()->get( 'BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchRenderer' );
+
+if ( ! $renderer instanceof \BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchRenderer ) {
+	return;
 }
 
-$renderer = beplus_advanced_swatches_for_woocommerce_container()->get( 'BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchRenderer' );
-$html     = $renderer->render_swatches( $product_id, 'single' );
+$html = $renderer->render_swatches(
+	$product_id,
+	'single',
+	array(
+		'show_attribute_label' => ! empty( $attributes['showLabel'] ),
+		'tooltip_enabled'      => ! empty( $attributes['showTooltip'] ),
+	)
+);
 
 $wrapper_attributes = get_block_wrapper_attributes( array( 'class' => 'bpaswc-block-product-swatches' ) );
 

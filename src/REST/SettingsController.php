@@ -94,11 +94,25 @@ class SettingsController extends \WP_REST_Controller {
 			$input = (array) $request->get_params();
 		}
 
+		$existing = beplus_advanced_swatches_for_woocommerce_get_settings();
+
+		// Partial updates: merge onto the current values before sanitizing so
+		// omitted keys/checkboxes keep their saved state instead of resetting.
+		$merged = array_merge( $existing, $input );
+
+		if ( isset( $input['colors'] ) && is_array( $input['colors'] ) ) {
+			$merged['colors'] = array_merge(
+				isset( $existing['colors'] ) && is_array( $existing['colors'] ) ? $existing['colors'] : array(),
+				$input['colors']
+			);
+		}
+
 		$registry = beplus_advanced_swatches_for_woocommerce_container()->get( SettingsRegistry::class );
-		$clean    = $registry->sanitize_settings( $input );
+		$clean    = $registry->sanitize_settings( $merged );
 
 		update_option( $this->option_key, $clean );
+		beplus_advanced_swatches_for_woocommerce_reset_settings_cache();
 
-		return rest_ensure_response( $clean );
+		return rest_ensure_response( beplus_advanced_swatches_for_woocommerce_get_settings() );
 	}
 }

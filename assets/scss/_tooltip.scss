@@ -23,7 +23,7 @@
 	pointer-events: none;
 	opacity: 0;
 	visibility: hidden;
-	filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+	filter: drop-shadow(0 2px 4px rgb(0 0 0 / 22%));
 	transition: opacity $bpaswc-md-duration-short $bpaswc-md-ease-standard,
 		visibility $bpaswc-md-duration-short $bpaswc-md-ease-standard,
 		transform $bpaswc-md-duration-medium $bpaswc-md-ease-emphasized;
@@ -47,7 +47,7 @@
 
 	&::before {
 		bottom: -4px;
-		border-radius: 0 0 2px 0;
+		border-radius: 0 0 2px;
 		transform: translateX(-50%) rotate(45deg);
 	}
 }
@@ -58,7 +58,7 @@
 
 	&::before {
 		top: -4px;
-		border-radius: 2px 0 0 0;
+		border-radius: 2px 0 0;
 		transform: translateX(-50%) rotate(45deg);
 	}
 }

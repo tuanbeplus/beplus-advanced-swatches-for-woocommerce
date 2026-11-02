@@ -83,7 +83,7 @@ class SwatchController extends \WP_REST_Controller {
 			);
 		}
 
-		$provider = new SwatchDataProvider( beplus_advanced_swatches_for_woocommerce_container() );
+		$provider = beplus_advanced_swatches_for_woocommerce_container()->get( SwatchDataProvider::class );
 		$data     = $provider->get_product_swatch_data( $product_id, $context );
 
 		return rest_ensure_response( $data );

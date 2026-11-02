@@ -65,10 +65,11 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param array<string, mixed> $term_data Term data.
 	 * @param string               $attribute Attribute name.
 	 * @param bool                 $is_disabled Disabled state.
+	 * @param bool                 $is_selected Selected state.
 	 * @param string               $image_url Optional variation image url for loop swap.
 	 * @return string
 	 */
-	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, string $image_url = '' ): string {
+	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $image_url = '' ): string {
 		$tooltip = ! empty( $term_data['tooltip'] ) ? $term_data['tooltip'] : ( $term_data['name'] ?? '' );
 
 		$attributes = array(
@@ -78,7 +79,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 			'data-value'         => $term_data['slug'] ?? '',
 			'data-term-id'       => (string) ( $term_data['term_id'] ?? '' ),
 			'aria-label'         => $tooltip,
-			'aria-pressed'       => 'false',
+			'aria-pressed'       => $is_selected ? 'true' : 'false',
 		);
 
 		if ( $is_disabled ) {

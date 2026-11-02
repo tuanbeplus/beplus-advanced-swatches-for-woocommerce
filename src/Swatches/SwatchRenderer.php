@@ -32,11 +32,16 @@ class SwatchRenderer extends AbstractModule {
 	/**
 	 * Render the full swatch wrapper for a product.
 	 *
-	 * @param int    $product_id Product ID.
-	 * @param string $context    'single' or 'loop'.
+	 * @param int                  $product_id Product ID.
+	 * @param string               $context    'single' or 'loop'.
+	 * @param array<string, mixed> $overrides  Optional per-instance setting overrides (e.g. block attributes).
 	 * @return string
 	 */
-	public function render_swatches( int $product_id, string $context = 'single' ): string {
+	public function render_swatches( int $product_id, string $context = 'single', array $overrides = array() ): string {
+		if ( ! function_exists( 'wc_get_product' ) ) {
+			return '';
+		}
+
 		$provider = $this->container->get( SwatchDataProvider::class );
 		$data     = $provider->get_product_swatch_data( $product_id, $context );
 
@@ -45,7 +50,16 @@ class SwatchRenderer extends AbstractModule {
 		}
 
 		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
-		$groups   = '';
+
+		// Per-instance overrides (used by the Product Swatches block).
+		if ( array_key_exists( 'show_attribute_label', $overrides ) ) {
+			$settings['show_attribute_label'] = (bool) $overrides['show_attribute_label'];
+		}
+		if ( array_key_exists( 'tooltip_enabled', $overrides ) ) {
+			$settings['tooltip_enabled'] = (bool) $overrides['tooltip_enabled'];
+		}
+
+		$groups = '';
 
 		ob_start();
 		do_action( HookManager::ACTION_BEFORE_SWATCHES, $product_id, $context, $data );
@@ -59,14 +73,32 @@ class SwatchRenderer extends AbstractModule {
 		do_action( HookManager::ACTION_AFTER_SWATCHES, $product_id, $context, $data );
 		$after = ob_get_clean();
 
-		$html = sprintf(
-			'<div class="bpaswc-swatches bpaswc-swatches--%1$s" data-product-id="%2$d" data-context="%1$s">%3$s%4$s%5$s</div>',
-			esc_attr( $context ),
-			$product_id,
-			$before,
-			$groups,
-			$after
+		ob_start();
+		beplus_advanced_swatches_for_woocommerce_get_template(
+			'swatch-wrapper.php',
+			array(
+				'product_id' => $product_id,
+				'context'    => $context,
+				'data'       => $data,
+				'before'     => $before,
+				'groups'     => $groups,
+				'after'      => $after,
+				'settings'   => $settings,
+			)
 		);
+		$html = (string) ob_get_clean();
+
+		// Defensive fallback if a theme removes/renames the wrapper template.
+		if ( '' === trim( $html ) ) {
+			$html = sprintf(
+				'<div class="bpaswc-swatches bpaswc-swatches--%1$s" data-product-id="%2$d" data-context="%1$s">%3$s%4$s%5$s</div>',
+				esc_attr( $context ),
+				$product_id,
+				$before,
+				$groups,
+				$after
+			);
+		}
 
 		/**
 		 * Filter the wrapper markup around all swatch groups.
@@ -112,7 +144,22 @@ class SwatchRenderer extends AbstractModule {
 		do_action( HookManager::ACTION_BEFORE_SWATCH_GROUP, $group, $settings, $context );
 
 		if ( 'select' === $type ) {
-			$items_html = $renderer->render( $group, $settings, false, false, $attribute );
+			if ( 'loop' === $context ) {
+				// A native dropdown is not usable in a product card, so render
+				// the same options as compact button swatches instead.
+				$button_renderer = $registry->get_type( 'button' );
+				$items_html      = '';
+				if ( $button_renderer ) {
+					foreach ( $terms as $term ) {
+						$items_html .= $this->render_item( $button_renderer, $term, $group, $settings, $context );
+					}
+				}
+			} else {
+				// Select renders as one group-level control; use the trimmed
+				// term list so the loop limit is respected consistently.
+				$group['terms'] = $terms;
+				$items_html     = $renderer->render( $group, $settings, false, false, $attribute );
+			}
 		} else {
 			$items_html = '';
 			foreach ( $terms as $term ) {
@@ -197,12 +244,20 @@ class SwatchRenderer extends AbstractModule {
 		do_action( HookManager::ACTION_BEFORE_SWATCH_ITEM, $term, $group, $settings, $context );
 		do_action( HookManager::ACTION_BEFORE_TOOLTIP, $term, $settings, $context );
 
-		$item = $renderer->render( $term, $settings, $is_selected, $is_disabled, $attribute );
+		$theme_template = beplus_advanced_swatches_for_woocommerce_locate_theme_template( 'swatch-item.php' );
+		if ( '' !== $theme_template ) {
+			$type = isset( $group['type'] ) ? (string) $group['type'] : $renderer->get_type();
+			ob_start();
+			include $theme_template;
+			$item = (string) ob_get_clean();
+		} else {
+			$item = $renderer->render( $term, $settings, $is_selected, $is_disabled, $attribute );
 
-		// Apply a per-attribute size override via an inline custom property so the
-		// whole group (including tooltip positioning) scales consistently.
-		if ( '' !== $size_style ) {
-			$item = preg_replace( '/^<span(\s|>)/', '<span style="' . esc_attr( $size_style ) . '"$1', $item, 1 );
+			// Apply a per-attribute size override via an inline custom property so the
+			// whole group (including tooltip positioning) scales consistently.
+			if ( '' !== $size_style ) {
+				$item = preg_replace( '/^<span(\s|>)/', '<span style="' . esc_attr( $size_style ) . '"$1', $item, 1 );
+			}
 		}
 
 		/**

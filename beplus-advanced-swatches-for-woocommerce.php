@@ -87,6 +87,24 @@ function beplus_advanced_swatches_for_woocommerce_boot(): ?\BeplusAdvancedSwatch
 add_action( 'plugins_loaded', 'beplus_advanced_swatches_for_woocommerce_init' );
 
 /**
+ * Load bundled translations from /languages.
+ *
+ * WordPress loads language packs automatically for plugins hosted on
+ * WordPress.org; this keeps local .mo files working too.
+ *
+ * @return void
+ */
+function beplus_advanced_swatches_for_woocommerce_load_textdomain(): void {
+	load_plugin_textdomain(
+		'beplus-advanced-swatches-for-woocommerce',
+		false,
+		dirname( BEPLUS_ADVANCED_SWATCHES_FOR_WOOCOMMERCE_PLUGIN_BASENAME ) . '/languages'
+	);
+}
+
+add_action( 'init', 'beplus_advanced_swatches_for_woocommerce_load_textdomain' );
+
+/**
  * Init plugin on plugins_loaded.
  *
  * @return void

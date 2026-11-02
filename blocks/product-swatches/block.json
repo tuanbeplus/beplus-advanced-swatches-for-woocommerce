@@ -2,7 +2,7 @@
 	"apiVersion": 3,
 	"name": "beplus-advanced-swatches/product-swatches",
 	"title": "Product Swatches",
-	"category": "woocommerce",
+	"category": "beplus-advanced-swatches-for-woocommerce",
 	"icon": "grid-view",
 	"description": "Display variation swatches for a WooCommerce product.",
 	"keywords": [ "swatches", "woocommerce", "variations", "color" ],

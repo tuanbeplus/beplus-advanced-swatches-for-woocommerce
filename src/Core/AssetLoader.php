@@ -41,10 +41,9 @@ class AssetLoader extends AbstractModule {
 		$is_wc_context = function_exists( 'is_woocommerce' )
 			&& ( is_woocommerce() || is_cart() || is_checkout() || is_account_page() );
 
-		$should_load = $is_wc_context
-			|| ! beplus_advanced_swatches_for_woocommerce_is_single_enabled()
-			|| ! beplus_advanced_swatches_for_woocommerce_is_loop_enabled()
-			|| true;
+		// Swatches may be rendered anywhere (shortcode, block, custom template),
+		// so assets load on every front-end request unless filtered out.
+		$should_load = true;
 
 		/**
 		 * Filter whether front-end swatch assets should load on this request.
@@ -104,6 +103,7 @@ class AssetLoader extends AbstractModule {
 			'nonce'           => wp_create_nonce( 'wp_rest' ),
 			'ajaxNonce'       => wp_create_nonce( 'bpaswc_frontend' ),
 			'autoSelectFirst' => ! empty( $settings['auto_select_first'] ),
+			'showClear'       => ! empty( $settings['show_clear_link'] ),
 			'loopEnabled'     => ! empty( $settings['enable_loop'] ),
 			'loopImageSwap'   => ! empty( $settings['loop_image_swap'] ),
 			'tooltipEnabled'  => ! empty( $settings['tooltip_enabled'] ),

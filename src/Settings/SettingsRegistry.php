@@ -57,7 +57,7 @@ class SettingsRegistry extends AbstractModule {
 			array(
 				'type'              => 'array',
 				'sanitize_callback' => array( $this, 'sanitize_settings' ),
-				'default'           => $this->get_defaults(),
+				'default'           => self::get_defaults(),
 			)
 		);
 	}
@@ -65,9 +65,12 @@ class SettingsRegistry extends AbstractModule {
 	/**
 	 * Default settings array.
 	 *
+	 * Single canonical defaults source shared by the settings UI, the
+	 * frontend settings helper, and the styling module.
+	 *
 	 * @return array<string, mixed>
 	 */
-	public function get_defaults(): array {
+	public static function get_defaults(): array {
 		return array(
 			// General Tab.
 			'swatch_default_type'   => 'select',
@@ -145,10 +148,25 @@ class SettingsRegistry extends AbstractModule {
 	 */
 	public function sanitize_settings( $input ): array {
 		if ( ! is_array( $input ) ) {
-			return $this->get_defaults();
+			return self::get_defaults();
 		}
 
-		$defaults = $this->get_defaults();
+		// Harden against malformed payloads (e.g. REST JSON where a scalar
+		// field is sent as an array). Non-scalar values fall back to defaults.
+		foreach ( $input as $key => $value ) {
+			if ( in_array( $key, array( 'colors', 'custom_css' ), true ) ) {
+				continue;
+			}
+			if ( null !== $value && ! is_scalar( $value ) ) {
+				$input[ $key ] = '';
+			}
+		}
+
+		if ( isset( $input['colors'] ) && ! is_array( $input['colors'] ) ) {
+			$input['colors'] = array();
+		}
+
+		$defaults = self::get_defaults();
 		$output   = array();
 
 		// Swatch default type.
@@ -240,15 +258,18 @@ class SettingsRegistry extends AbstractModule {
 		$output['colors'] = array();
 		if ( isset( $input['colors'] ) && is_array( $input['colors'] ) ) {
 			foreach ( $defaults['colors'] as $key => $default_color ) {
-				$val = $input['colors'][ $key ] ?? $default_color;
-				$output['colors'][ $key ] = ! empty( $val ) ? strtoupper( sanitize_hex_color( $val ) ?: $default_color ) : $default_color;
+				$raw = $input['colors'][ $key ] ?? $default_color;
+				$val = is_scalar( $raw ) ? (string) $raw : '';
+				$output['colors'][ $key ] = '' !== $val ? strtoupper( sanitize_hex_color( $val ) ?: $default_color ) : $default_color;
 			}
 		} else {
 			$output['colors'] = $defaults['colors'];
 		}
 
 		// Custom CSS.
-		$output['custom_css'] = isset( $input['custom_css'] ) ? wp_strip_all_tags( $input['custom_css'] ) : '';
+		$output['custom_css'] = isset( $input['custom_css'] ) && is_scalar( $input['custom_css'] )
+			? wp_strip_all_tags( (string) $input['custom_css'] )
+			: '';
 
 		return $output;
 	}
@@ -419,7 +440,7 @@ class SettingsRegistry extends AbstractModule {
 					</tr>
 					<tr>
 						<th scope="row">
-							<label><?php echo __( 'Swatch Dimensions <br> (Width x Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+							<label><?php echo wp_kses_post( __( 'Swatch Dimensions <br> (Width x Height)', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></label>
 						</th>
 						<td>
 							<div class="bpaswc-dimension-group">

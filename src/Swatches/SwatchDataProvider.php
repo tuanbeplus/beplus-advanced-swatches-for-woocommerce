@@ -86,6 +86,10 @@ class SwatchDataProvider extends AbstractModule {
 			return $this->cache[ $cache_key ];
 		}
 
+		if ( ! function_exists( 'wc_get_product' ) ) {
+			return array();
+		}
+
 		$product = wc_get_product( $product_id );
 		if ( ! $product || ! $product->is_type( 'variable' ) ) {
 			return array();
@@ -96,8 +100,12 @@ class SwatchDataProvider extends AbstractModule {
 		$attributes     = $this->get_variation_attributes( $product );
 		$groups         = array();
 
+		// Build one variation index up front: it powers per-option stock state
+		// and image fallbacks without walking every child for every option.
+		$variation_index = $this->build_variation_index( $product );
+
 		foreach ( $attributes as $attribute_name => $data ) {
-			$group = $this->build_group( $product, $attribute_name, $data, $settings, $product_config, $context );
+			$group = $this->build_group( $product, $attribute_name, $data, $settings, $product_config, $context, $variation_index );
 			if ( $group ) {
 				$groups[] = $group;
 			}
@@ -108,7 +116,7 @@ class SwatchDataProvider extends AbstractModule {
 			'context'         => $context,
 			'groups'          => $groups,
 			'product_config'  => $product_config,
-			'available_count' => count( $product->get_available_variations( 'objects' ) ),
+			'available_count' => absint( $variation_index['available_count'] ?? 0 ),
 		);
 
 		/**
@@ -190,11 +198,12 @@ class SwatchDataProvider extends AbstractModule {
 	 * @param string               $attribute_name Attribute key (e.g. attribute_pa_color or pa_color).
 	 * @param array<string, mixed> $data           Attribute data (options, taxonomy).
 	 * @param array<string, mixed> $settings       Plugin settings.
-	 * @param array<string, mixed> $product_config Per-product override config.
-	 * @param string               $context        Render context.
+	 * @param array<string, mixed> $product_config  Per-product override config.
+	 * @param string               $context         Render context.
+	 * @param array<string, mixed> $variation_index Pre-built variation index.
 	 * @return array<string, mixed>|null
 	 */
-	private function build_group( \WC_Product $product, string $attribute_name, array $data, array $settings, array $product_config, string $context ): ?array {
+	private function build_group( \WC_Product $product, string $attribute_name, array $data, array $settings, array $product_config, string $context, array $variation_index = array() ): ?array {
 		$options = $data['options'];
 		if ( empty( $options ) ) {
 			return null;
@@ -208,7 +217,7 @@ class SwatchDataProvider extends AbstractModule {
 
 		$terms = array();
 		foreach ( $options as $option ) {
-			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type );
+			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index );
 		}
 
 		$group = array(
@@ -237,11 +246,12 @@ class SwatchDataProvider extends AbstractModule {
 	 * @param string               $taxonomy       Taxonomy or empty for custom attribute.
 	 * @param string               $option         Option slug or name.
 	 * @param string               $shape          Resolved shape.
-	 * @param array<string, mixed> $product_config Per-product override config.
-	 * @param string               $swatch_type    Resolved swatch type.
+	 * @param array<string, mixed> $product_config  Per-product override config.
+	 * @param string               $swatch_type     Resolved swatch type.
+	 * @param array<string, mixed> $variation_index Pre-built variation index.
 	 * @return array<string, mixed>
 	 */
-	private function build_term( \WC_Product $product, string $attribute_name, string $taxonomy, string $option, string $shape, array $product_config = array(), string $swatch_type = '' ): array {
+	private function build_term( \WC_Product $product, string $attribute_name, string $taxonomy, string $option, string $shape, array $product_config = array(), string $swatch_type = '', array $variation_index = array() ): array {
 		$term_id   = 0;
 		$name      = $option;
 		$color     = '';
@@ -306,8 +316,10 @@ class SwatchDataProvider extends AbstractModule {
 			}
 		}
 
-		// Automatic variation image fallback for image swatches.
-		$variation_image = $this->find_variation_image( $product, $attribute_name, $option );
+		// Automatic variation image + stock availability from the shared index.
+		$availability    = $this->get_option_availability( $variation_index, $attribute_name, $option );
+		$variation_image = $availability['image_url'];
+
 		if ( empty( $image_url ) && 'image' === $swatch_type && ! empty( $variation_image ) ) {
 			$image_url = $variation_image;
 		}
@@ -321,7 +333,7 @@ class SwatchDataProvider extends AbstractModule {
 			'image_url'       => $image_url,
 			'tooltip'         => $tooltip,
 			'shape'           => $shape,
-			'disabled'        => false,
+			'disabled'        => (bool) $availability['disabled'],
 			'variation_image' => $variation_image,
 		);
 
@@ -329,20 +341,20 @@ class SwatchDataProvider extends AbstractModule {
 	}
 
 	/**
-	 * Attempt to find a variation image for a given attribute value.
+	 * Build a compact per-attribute/per-option variation index in one pass.
 	 *
-	 * Matches variation attributes case-insensitively and handles both taxonomy and custom attributes.
+	 * Each option records whether at least one matching variation is in stock
+	 * and the first usable variation image. Variations with an "any" value are
+	 * tracked separately so they can mark every option as available.
 	 *
-	 * @param \WC_Product $product        Product object.
-	 * @param string      $attribute_name Attribute key.
-	 * @param string      $option         Option slug or name.
-	 * @return string Image URL or empty string.
+	 * @param \WC_Product $product Product object.
+	 * @return array<string, mixed>
 	 */
-	private function find_variation_image( \WC_Product $product, string $attribute_name, string $option ): string {
-		$attr_clean = strtolower( 0 === strpos( $attribute_name, 'attribute_' ) ? substr( $attribute_name, 10 ) : $attribute_name );
-		$attr_slug  = sanitize_title( $attr_clean );
-		$opt_clean  = strtolower( trim( $option ) );
-		$opt_slug   = sanitize_title( $option );
+	private function build_variation_index( \WC_Product $product ): array {
+		$index = array(
+			'attributes'      => array(),
+			'available_count' => 0,
+		);
 
 		foreach ( $product->get_children() as $child_id ) {
 			$variation = wc_get_product( $child_id );
@@ -350,27 +362,99 @@ class SwatchDataProvider extends AbstractModule {
 				continue;
 			}
 
-			$match = $variation->get_variation_attributes();
-			foreach ( $match as $v_key => $v_val ) {
-				$v_attr = strtolower( 0 === strpos( $v_key, 'attribute_' ) ? substr( $v_key, 10 ) : $v_key );
-				$v_slug = sanitize_title( $v_attr );
+			$in_stock = $variation->is_in_stock() && $variation->is_purchasable();
+			if ( $in_stock ) {
+				++$index['available_count'];
+			}
 
-				if ( $v_attr === $attr_clean || $v_slug === $attr_slug ) {
-					$v_opt_clean = strtolower( trim( (string) $v_val ) );
-					$v_opt_slug  = sanitize_title( (string) $v_val );
+			$image_id  = $variation->get_image_id();
+			$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
 
-					// If variation is 'any' (empty value) or matches option specifically.
-					if ( '' === $v_val || $v_opt_clean === $opt_clean || $v_opt_slug === $opt_slug ) {
-						$image_id = $variation->get_image_id();
-						if ( $image_id ) {
-							return (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' );
-						}
+			foreach ( $variation->get_variation_attributes() as $v_key => $v_val ) {
+				$attr_key = $this->normalize_attribute_key( (string) $v_key );
+
+				if ( ! isset( $index['attributes'][ $attr_key ] ) ) {
+					$index['attributes'][ $attr_key ] = array(
+						'any_in_stock' => false,
+						'options'      => array(),
+					);
+				}
+
+				if ( '' === (string) $v_val ) {
+					if ( $in_stock ) {
+						$index['attributes'][ $attr_key ]['any_in_stock'] = true;
 					}
+					continue;
+				}
+
+				$opt_key = sanitize_title( (string) $v_val );
+				if ( ! isset( $index['attributes'][ $attr_key ]['options'][ $opt_key ] ) ) {
+					$index['attributes'][ $attr_key ]['options'][ $opt_key ] = array(
+						'in_stock'  => false,
+						'image_url' => '',
+					);
+				}
+
+				if ( $in_stock ) {
+					$index['attributes'][ $attr_key ]['options'][ $opt_key ]['in_stock'] = true;
+				}
+
+				if ( '' === $index['attributes'][ $attr_key ]['options'][ $opt_key ]['image_url'] && '' !== $image_url ) {
+					$index['attributes'][ $attr_key ]['options'][ $opt_key ]['image_url'] = $image_url;
 				}
 			}
 		}
 
-		return '';
+		return $index;
+	}
+
+	/**
+	 * Resolve stock availability and variation image for one option.
+	 *
+	 * @param array<string, mixed> $index          Variation index.
+	 * @param string               $attribute_name Attribute key.
+	 * @param string               $option         Option slug or name.
+	 * @return array{disabled: bool, image_url: string}
+	 */
+	private function get_option_availability( array $index, string $attribute_name, string $option ): array {
+		$result = array(
+			'disabled'  => false,
+			'image_url' => '',
+		);
+
+		if ( empty( $index['attributes'] ) ) {
+			return $result;
+		}
+
+		$attr_key = $this->normalize_attribute_key( $attribute_name );
+		if ( ! isset( $index['attributes'][ $attr_key ] ) ) {
+			return $result;
+		}
+
+		$bucket  = $index['attributes'][ $attr_key ];
+		$opt_key = sanitize_title( $option );
+		$option  = $bucket['options'][ $opt_key ] ?? null;
+
+		if ( is_array( $option ) ) {
+			$result['image_url'] = (string) ( $option['image_url'] ?? '' );
+			$result['disabled']  = empty( $option['in_stock'] ) && empty( $bucket['any_in_stock'] );
+		} else {
+			// No variation exists for this option at all.
+			$result['disabled'] = true;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Normalise an attribute key so "attribute_pa_color" and "pa_color" match.
+	 *
+	 * @param string $attribute Attribute key.
+	 * @return string
+	 */
+	private function normalize_attribute_key( string $attribute ): string {
+		$clean = 0 === strpos( $attribute, 'attribute_' ) ? substr( $attribute, 10 ) : $attribute;
+		return sanitize_title( strtolower( $clean ) );
 	}
 
 	/**

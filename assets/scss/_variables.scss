@@ -80,12 +80,12 @@ $bpaswc-md-state-color: var(--bpaswc-md-state-color, #000);
 $bpaswc-md-state-hover: var(--bpaswc-md-state-hover, 0.08);
 $bpaswc-md-state-focus: var(--bpaswc-md-state-focus, 0.12);
 $bpaswc-md-state-pressed: var(--bpaswc-md-state-pressed, 0.12);
-$bpaswc-md-ripple: var(--bpaswc-md-ripple-color, rgba(0, 0, 0, 0.22));
+$bpaswc-md-ripple: var(--bpaswc-md-ripple-color, rgb(0 0 0 / 22%));
 
 // Elevation.
 $bpaswc-md-elevation-0: none;
-$bpaswc-md-elevation-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15);
-$bpaswc-md-elevation-2: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 6px 2px rgba(0, 0, 0, 0.15);
+$bpaswc-md-elevation-1: 0 1px 2px rgb(0 0 0 / 30%), 0 1px 3px 1px rgb(0 0 0 / 15%);
+$bpaswc-md-elevation-2: 0 1px 2px rgb(0 0 0 / 30%), 0 2px 6px 2px rgb(0 0 0 / 15%);
 
 // Typography.
 $bpaswc-md-font: var(--bpaswc-md-font-family, 'Roboto', 'Helvetica Neue', 'Segoe UI', Arial, sans-serif);

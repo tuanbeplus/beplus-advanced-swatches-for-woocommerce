@@ -17,59 +17,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 function beplus_advanced_swatches_for_woocommerce_get_settings(): array {
 	static $settings = null;
 
+	// Allow the cache to be invalidated within the same request (e.g. after a REST update).
+	if ( ! empty( $GLOBALS['bpaswc_reset_settings_cache'] ) ) {
+		$settings = null;
+		unset( $GLOBALS['bpaswc_reset_settings_cache'] );
+	}
+
 	if ( null !== $settings ) {
 		return $settings;
 	}
 
-	$defaults = array(
-		// General.
-		'swatch_default_type'   => 'select',
-		'swatch_width'          => 36,
-		'swatch_height'         => 36,
-		'swatch_shape'          => 'round',
-		'swatch_border_radius'  => 5,
-		'tooltip_enabled'       => true,
-		'tooltip_bg_color'      => '#333333',
-		'tooltip_text_color'    => '#FFFFFF',
-		'tooltip_position'      => 'top',
-		'show_attribute_label'  => true,
-		'show_clear_link'       => true,
-		'auto_select_first'     => false,
-		'out_of_stock_style'    => 'cross',
-		'out_of_stock_opacity'  => 0.4,
-
-		// Single Product.
-		'enable_single'         => true,
-		'single_separator'      => false,
-
-		// Product Loop.
-		'enable_loop'           => false,
-		'loop_position'         => 'after_title',
-		'loop_swatch_limit'     => 0,
-		'loop_more_text'        => '+{count} more',
-		'loop_image_swap'       => false,
-		'loop_lazy_load'        => false,
-
-		// Styling.
-		'selected_border_color' => '#000000',
-		'selected_border_width' => 2,
-		'selected_style'        => 'border',
-		'selected_ring_color'   => '#000000',
-		'spacing_between'       => 8,
-		'spacing_group'         => 16,
-
-		// Colors.
-		'colors'                => array(
-			'swatch_border'       => '#DDDDDD',
-			'swatch_hover_border' => '#999999',
-			'swatch_bg'           => '#FFFFFF',
-			'label_text'          => '#333333',
-			'clear_link'          => '#0073aa',
-		),
-
-		// Advanced.
-		'custom_css'            => '',
-	);
+	// One canonical defaults source: SettingsRegistry::get_defaults().
+	$defaults = \BeplusAdvancedSwatchesForWoocommerce\Settings\SettingsRegistry::get_defaults();
 
 	$saved = get_option( 'beplus_advanced_swatches_for_woocommerce_settings', array() );
 	if ( ! is_array( $saved ) ) {
@@ -90,7 +49,8 @@ function beplus_advanced_swatches_for_woocommerce_get_settings(): array {
  * @return void
  */
 function beplus_advanced_swatches_for_woocommerce_reset_settings_cache(): void {
-	// Re-run get_settings fresh on next call by updating option or clearing static via internal flag if needed.
+	// The next get_settings() call rebuilds from the (freshly updated) option.
+	$GLOBALS['bpaswc_reset_settings_cache'] = true;
 }
 
 /**
@@ -102,11 +62,21 @@ function beplus_advanced_swatches_for_woocommerce_reset_settings_cache(): void {
  * @return \BeplusAdvancedSwatchesForWoocommerce\Core\Container
  */
 function beplus_advanced_swatches_for_woocommerce_container(): \BeplusAdvancedSwatchesForWoocommerce\Core\Container {
-	if ( function_exists( 'beplus_advanced_swatches_for_woocommerce' ) ) {
-		return beplus_advanced_swatches_for_woocommerce()->get_container();
+	static $fallback = null;
+
+	$plugin = function_exists( 'beplus_advanced_swatches_for_woocommerce_boot' )
+		? beplus_advanced_swatches_for_woocommerce_boot()
+		: null;
+
+	if ( $plugin instanceof \BeplusAdvancedSwatchesForWoocommerce\Core\Plugin ) {
+		return $plugin->get_container();
 	}
 
-	return new \BeplusAdvancedSwatchesForWoocommerce\Core\Container();
+	if ( null === $fallback ) {
+		$fallback = new \BeplusAdvancedSwatchesForWoocommerce\Core\Container();
+	}
+
+	return $fallback;
 }
 
 /**
@@ -210,14 +180,14 @@ function beplus_advanced_swatches_for_woocommerce_get_template( string $template
 }
 
 /**
-	* Locate a template file allowing theme override.
-	*
-	* Searches the theme override directories first, then the plugin templates
-	* directory. Returns an empty string when no template is found.
-	*
-	* @param string $template_name File name relative to templates folder.
-	* @return string Absolute path or empty string.
-	*/
+ * Locate a template file allowing theme override.
+ *
+ * Searches the theme override directories first, then the plugin templates
+ * directory. Returns an empty string when no template is found.
+ *
+ * @param string $template_name File name relative to templates folder.
+ * @return string Absolute path or empty string.
+ */
 function beplus_advanced_swatches_for_woocommerce_locate_template( string $template_name ): string {
 	/**
 	 * Filter the template lookup paths.
@@ -234,6 +204,31 @@ function beplus_advanced_swatches_for_woocommerce_locate_template( string $templ
 	);
 
 	foreach ( $paths as $path ) {
+		$file = trailingslashit( $path ) . $template_name;
+		if ( file_exists( $file ) ) {
+			return $file;
+		}
+	}
+
+	return '';
+}
+
+/**
+ * Locate a template override in the active theme only.
+ *
+ * Unlike locate_template(), this never falls back to the plugin directory, so
+ * callers can detect whether a theme has explicitly overridden a template.
+ *
+ * @param string $template_name File name relative to the theme override folder.
+ * @return string Absolute path or empty string.
+ */
+function beplus_advanced_swatches_for_woocommerce_locate_theme_template( string $template_name ): string {
+	$paths = array(
+		get_stylesheet_directory() . '/beplus-advanced-swatches-for-woocommerce/',
+		get_template_directory() . '/beplus-advanced-swatches-for-woocommerce/',
+	);
+
+	foreach ( array_unique( $paths ) as $path ) {
 		$file = trailingslashit( $path ) . $template_name;
 		if ( file_exists( $file ) ) {
 			return $file;

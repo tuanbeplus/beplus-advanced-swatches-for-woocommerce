@@ -13,11 +13,24 @@
 	}
 }
 
-// Separate attribute groups with a MD3 outline-variant divider.
-.bpaswc-single-swatches .bpaswc-swatch-group + .bpaswc-swatch-group,
-.bpaswc-single-dock .bpaswc-swatch-group + .bpaswc-swatch-group {
+// Separate swatch groups with a MD3 outline-variant divider.
+// Full-wrapper contexts (shortcode/block) stack groups inside one wrapper.
+.bpaswc-swatches--separators .bpaswc-swatch-group + .bpaswc-swatch-group {
 	padding-top: $bpaswc-group-gap;
 	border-top: 1px solid $bpaswc-md-outline-variant;
+}
+
+// On the single product page each attribute lives in its own table row, so
+// the divider belongs on the dock wrapper rather than between groups.
+.variations .bpaswc-single-swatches.bpaswc-swatches--separators {
+	padding-top: $bpaswc-group-gap;
+	border-top: 1px solid $bpaswc-md-outline-variant;
+}
+
+// Never draw a divider above the first attribute row.
+.variations tr:first-of-type .bpaswc-single-swatches.bpaswc-swatches--separators {
+	padding-top: 0;
+	border-top: 0;
 }
 
 .variations_form .bpaswc-single-dock {
@@ -60,11 +73,9 @@ th.label.bpaswc-label--hidden {
 	width: 100% !important;
 }
 
-// Hide WooCommerce's default reset variations clear CTA.
-// Swatches provide their own per-group clear link.
-.variations_form:has(.bpaswc-single-dock) .reset_variations,
-.variations:has(.bpaswc-single-dock) .reset_variations,
-.variations td.value:has(.bpaswc-single-dock) .reset_variations,
+// Hide WooCommerce's default reset variations clear CTA only when the JS
+// decides every variation attribute is rendered as swatches. This keeps the
+// native reset link visible when at least one dropdown remains.
 .variations .reset_variations.bpaswc-reset--hidden,
 .bpaswc-reset--hidden,
 a.reset_variations.bpaswc-reset--hidden {

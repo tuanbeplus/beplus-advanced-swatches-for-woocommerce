@@ -35,17 +35,6 @@ class SingleProduct extends AbstractModule {
 		}
 
 		add_filter( 'woocommerce_dropdown_variation_attribute_options_html', array( $this, 'filter_dropdown_html' ), 10, 2 );
-		add_filter( 'woocommerce_reset_variations_link', array( $this, 'filter_reset_variations_link' ), 999 );
-	}
-
-	/**
-	 * Hide the default WooCommerce reset variations clear CTA when swatches handle variation resets.
-	 *
-	 * @param string $link Default WooCommerce reset variations link HTML.
-	 * @return string
-	 */
-	public function filter_reset_variations_link( string $link ): string {
-		return '<a class="reset_variations bpaswc-reset--hidden" href="#" aria-label="' . esc_attr__( 'Clear options', 'woocommerce' ) . '" style="display:none !important; visibility:hidden !important;">' . esc_html__( 'Clear', 'woocommerce' ) . '</a>';
 	}
 
 	/**
@@ -111,11 +100,26 @@ class SingleProduct extends AbstractModule {
 		$hidden_select = $this->hide_native_select( $html );
 
 		// Append the docked swatch UI after the (now hidden) native select.
-		$wrapper = sprintf(
-			'<div class="bpaswc-single-dock" data-attribute="%s">%s</div>',
-			esc_attr( $field_attribute ),
-			$dock
+		ob_start();
+		beplus_advanced_swatches_for_woocommerce_get_template(
+			'partials/single-swatches.php',
+			array(
+				'product_id' => (int) $product->get_id(),
+				'html'       => $dock,
+				'attribute'  => $field_attribute,
+				'separators' => ! empty( $settings['single_separator'] ),
+			)
 		);
+		$wrapper = (string) ob_get_clean();
+
+		if ( '' === trim( $wrapper ) ) {
+			$wrapper = sprintf(
+				'<div class="bpaswc-single-swatches bpaswc-single-dock" data-attribute="%s" data-product-id="%d">%s</div>',
+				esc_attr( $field_attribute ),
+				(int) $product->get_id(),
+				$dock
+			);
+		}
 
 		return $hidden_select . $wrapper;
 	}
