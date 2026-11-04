@@ -21,6 +21,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SwatchRenderer extends AbstractModule {
 
 	/**
+	 * Monotonic counter for unique group/label element ids within a request.
+	 *
+	 * @var int
+	 */
+	private static int $group_sequence = 0;
+
+	/**
 	 * Register hooks (none — invoked by frontend integrators).
 	 *
 	 * @return void
@@ -185,11 +192,17 @@ class SwatchRenderer extends AbstractModule {
 			}
 		}
 
+		$group_label = isset( $group['label'] ) ? trim( (string) $group['label'] ) : '';
+
 		$label_html = '';
-		if ( ! empty( $settings['show_attribute_label'] ) && ! empty( $group['label'] ) ) {
+		$label_id   = '';
+		if ( ! empty( $settings['show_attribute_label'] ) && '' !== $group_label ) {
+			++self::$group_sequence;
+			$label_id   = 'bpaswc-group-label-' . self::$group_sequence;
 			$label_html = sprintf(
-				'<span class="bpaswc-swatch-group__label">%s</span>',
-				esc_html( $group['label'] )
+				'<span class="bpaswc-swatch-group__label" id="%s">%s</span>',
+				esc_attr( $label_id ),
+				esc_html( $group_label )
 			);
 		}
 
@@ -218,6 +231,8 @@ class SwatchRenderer extends AbstractModule {
 				'type'        => $type,
 				'attribute'   => $attribute,
 				'label_html'  => $label_html,
+				'label_id'    => $label_id,
+				'group_label' => $group_label,
 				'items_html'  => $items_html,
 				'clear_html'  => $clear_html,
 				'more_html'   => $more_html,

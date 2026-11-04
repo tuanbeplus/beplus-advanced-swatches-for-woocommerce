@@ -2,6 +2,8 @@
  * Single product page context.
  */
 
+@use 'variables' as *;
+
 .bpaswc-single-swatches,
 .bpaswc-single-dock {
 	display: block;

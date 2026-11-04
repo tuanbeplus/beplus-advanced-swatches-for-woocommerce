@@ -40,13 +40,17 @@ class Container {
 	}
 
 	/**
-	 * Check if service is registered.
+	 * Check if a service is registered or already resolved.
+	 *
+	 * Only services explicitly registered via `set()`/`register()` (or already
+	 * instantiated) are considered available — an arbitrary existing class
+	 * name is not treated as a service.
 	 *
 	 * @param string $id Service identifier.
 	 * @return bool
 	 */
 	public function has( string $id ): bool {
-		return isset( $this->instances[ $id ] ) || isset( $this->definitions[ $id ] ) || class_exists( $id );
+		return isset( $this->instances[ $id ] ) || isset( $this->definitions[ $id ] );
 	}
 
 	/**
@@ -54,6 +58,7 @@ class Container {
 	 *
 	 * @param string $id Service identifier / class name.
 	 * @return object
+	 * @throws \InvalidArgumentException When the service is not registered.
 	 */
 	public function get( string $id ): object {
 		if ( isset( $this->instances[ $id ] ) ) {
@@ -61,11 +66,6 @@ class Container {
 		}
 
 		if ( ! isset( $this->definitions[ $id ] ) ) {
-			if ( class_exists( $id ) ) {
-				$instance                = new $id( $this );
-				$this->instances[ $id ] = $instance;
-				return $instance;
-			}
 			throw new \InvalidArgumentException( sprintf( 'Service %s is not registered.', esc_html( $id ) ) );
 		}
 

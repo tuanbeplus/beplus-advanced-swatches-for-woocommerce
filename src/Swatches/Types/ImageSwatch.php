@@ -62,7 +62,8 @@ class ImageSwatch extends AbstractSwatchType {
 		$image = (string) apply_filters( HookManager::FILTER_SWATCH_IMAGE, $image, $term_data['term_id'] ?? 0, 'woocommerce_thumbnail' );
 
 		$classes    = $this->build_classes( $term_data, $settings, $is_selected, $is_disabled, $shape );
-		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ) );
+		$tooltip_id = $this->tooltip_link( $term_data, $settings );
+		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ), $tooltip_id );
 
 		$html = sprintf( '<span class="%s"%s>', esc_attr( implode( ' ', $classes ) ), $attributes );
 		$html .= $this->render_state_layer();
@@ -83,7 +84,7 @@ class ImageSwatch extends AbstractSwatchType {
 			);
 		}
 
-		$html .= $this->render_tooltip( $term_data, $settings );
+		$html .= $this->render_tooltip( $term_data, $settings, $tooltip_id );
 		$html .= '</span>';
 
 		return $html;

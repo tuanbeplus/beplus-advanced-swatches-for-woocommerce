@@ -35,21 +35,19 @@ class AssetLoader extends AbstractModule {
 	public function enqueue_frontend(): void {
 		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
 
-		// Swatches can surface on WooCommerce pages, in the product-loop block,
-		// or anywhere the Product Swatches block is placed — so load on any
-		// front-end view unless a site explicitly opts out.
-		$is_wc_context = function_exists( 'is_woocommerce' )
-			&& ( is_woocommerce() || is_cart() || is_checkout() || is_account_page() );
-
-		// Swatches may be rendered anywhere (shortcode, block, custom template),
-		// so assets load on every front-end request unless filtered out.
-		$should_load = true;
+		// Swatches render on WooCommerce product/shop views, wherever the
+		// Product Swatches block appears, and wherever the shortcode is used.
+		$is_wc_context = $this->is_wc_context();
+		$should_load   = $is_wc_context || $this->content_embeds_swatches() || $this->block_template_embeds_swatches();
 
 		/**
 		 * Filter whether front-end swatch assets should load on this request.
 		 *
+		 * Sites that render swatches through a path this check cannot detect
+		 * (page builders, custom PHP templates, widgets) can return true here.
+		 *
 		 * @param bool $should_load  Whether to enqueue assets.
-		 * @param bool $is_wc_context Whether the current request is a WC page.
+		 * @param bool $is_wc_context Whether the current request is a WC product/shop view.
 		 */
 		if ( ! apply_filters( 'beplus_advanced_swatches_for_woocommerce_load_frontend_assets', $should_load, $is_wc_context ) ) {
 			return;
@@ -91,17 +89,119 @@ class AssetLoader extends AbstractModule {
 	}
 
 	/**
+	 * Whether the current request is a WooCommerce product/shop view.
+	 *
+	 * @return bool
+	 */
+	private function is_wc_context(): bool {
+		if ( ! function_exists( 'is_woocommerce' ) ) {
+			return false;
+		}
+
+		return is_woocommerce() || ( function_exists( 'is_product' ) && is_product() );
+	}
+
+	/**
+	 * Whether the queried post embeds swatches via the shortcode, our block, or
+	 * a WooCommerce block that can render products (and thus loop swatches).
+	 *
+	 * @return bool
+	 */
+	private function content_embeds_swatches(): bool {
+		if ( ! is_singular() ) {
+			return false;
+		}
+
+		$post = get_post();
+		if ( ! $post instanceof \WP_Post ) {
+			return false;
+		}
+
+		return $this->markup_embeds_swatches( (string) $post->post_content );
+	}
+
+	/**
+	 * Whether the active block-theme template renders swatches.
+	 *
+	 * Block themes supply layout via templates rather than post content, so a
+	 * front page containing a Products/Query block would otherwise be missed.
+	 *
+	 * @return bool
+	 */
+	private function block_template_embeds_swatches(): bool {
+		$content = isset( $GLOBALS['_wp_current_template_content'] ) ? (string) $GLOBALS['_wp_current_template_content'] : '';
+		if ( '' === trim( $content ) ) {
+			return false;
+		}
+
+		return $this->markup_embeds_swatches( $content );
+	}
+
+	/**
+	 * Whether a block-markup string contains the shortcode, our block, or any
+	 * WooCommerce block.
+	 *
+	 * @param string $content Block/shortcode markup.
+	 * @return bool
+	 */
+	private function markup_embeds_swatches( string $content ): bool {
+		if ( '' === trim( $content ) ) {
+			return false;
+		}
+
+		if ( has_shortcode( $content, 'beplus_product_swatches' ) ) {
+			return true;
+		}
+
+		if ( ! function_exists( 'parse_blocks' ) ) {
+			return false;
+		}
+
+		return $this->blocks_render_swatches( parse_blocks( $content ) );
+	}
+
+	/**
+	 * Recursively detect swatch-rendering blocks.
+	 *
+	 * Any `woocommerce/*` block is treated as swatch-relevant: the plugin's loop
+	 * hooks fire inside WooCommerce product loops, and the single-product block
+	 * renders the variation form our integration swaps.
+	 *
+	 * @param array<int, array<string, mixed>> $blocks Parsed blocks.
+	 * @return bool
+	 */
+	private function blocks_render_swatches( array $blocks ): bool {
+		foreach ( $blocks as $block ) {
+			$name = isset( $block['blockName'] ) ? (string) $block['blockName'] : '';
+
+			if ( 'beplus-advanced-swatches/product-swatches' === $name ) {
+				return true;
+			}
+
+			if ( '' !== $name && 0 === strpos( $name, 'woocommerce/' ) ) {
+				return true;
+			}
+
+			if ( ! empty( $block['innerBlocks'] ) && $this->blocks_render_swatches( (array) $block['innerBlocks'] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Build the data payload passed to the frontend script.
+	 *
+	 * Only what the front-end script actually consumes is localized; WooCommerce
+	 * owns variation resolution, so no REST/AJAX endpoints or nonces are needed
+	 * here.
 	 *
 	 * @param array<string, mixed> $settings Plugin settings.
 	 * @return array<string, mixed>
 	 */
 	private function get_frontend_data( array $settings ): array {
 		return array(
-			'restUrl'         => esc_url_raw( rest_url( 'beplus-advanced-swatches-for-woocommerce/v1/' ) ),
-			'ajaxUrl'         => esc_url_raw( admin_url( 'admin-ajax.php' ) ),
-			'nonce'           => wp_create_nonce( 'wp_rest' ),
-			'ajaxNonce'       => wp_create_nonce( 'bpaswc_frontend' ),
 			'autoSelectFirst' => ! empty( $settings['auto_select_first'] ),
 			'showClear'       => ! empty( $settings['show_clear_link'] ),
 			'loopEnabled'     => ! empty( $settings['enable_loop'] ),
@@ -132,7 +232,7 @@ class AssetLoader extends AbstractModule {
 
 		$is_settings_page = false !== strpos( $hook_suffix, 'beplus-advanced-swatches-for-woocommerce' );
 		$is_term_page     = in_array( $hook_suffix, array( 'edit-tags.php', 'term.php' ), true ) && 0 === strpos( $taxonomy, 'pa_' );
-		$is_product_page  = in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && ( ! $screen || 'product' === $screen->post_type );
+		$is_product_page  = in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && $screen && 'product' === $screen->post_type;
 
 		$should_load = $is_settings_page || $is_term_page || $is_product_page;
 

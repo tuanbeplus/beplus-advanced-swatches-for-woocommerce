@@ -56,11 +56,18 @@ class SelectSwatch extends AbstractSwatchType {
 		$attr_clean = 0 === strpos( $attribute, 'attribute_' ) ? substr( $attribute, 10 ) : $attribute;
 		$field_name = 'attribute_' . sanitize_title( $attr_clean );
 
+		// Use the group label as the accessible name when available; the
+		// generic placeholder only stands in when no label exists.
+		$label = isset( $term_data['label'] ) ? trim( (string) $term_data['label'] ) : '';
+		if ( '' === $label ) {
+			$label = __( 'Choose an option', 'beplus-advanced-swatches-for-woocommerce' );
+		}
+
 		$html  = sprintf(
 			'<select class="bpaswc-select" name="%s" data-attribute="%s" aria-label="%s">',
 			esc_attr( $field_name ),
 			esc_attr( $attribute ),
-			esc_attr__( 'Choose an option', 'beplus-advanced-swatches-for-woocommerce' )
+			esc_attr( $label )
 		);
 		$html .= sprintf(
 			'<option value="">%s</option>',

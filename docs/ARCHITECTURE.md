@@ -26,13 +26,13 @@ Plugin bootstrap
 
 ### Product loop
 
-`Frontend\ProductLoop` renders compact swatches at a configured WooCommerce hook. A swatch click navigates to the product URL with the selected variation query argument. WooCommerce expects this query key in the form `attribute_<attribute-slug>`.
+`Frontend\ProductLoop` renders compact swatches at a configured WooCommerce hook. A swatch click selects the option in place and (when the **Swap Image on Click** setting is on) swaps the product-card thumbnail to the option's variation image; it does **not** navigate to the product page. The normal product-card link still opens the product. WooCommerce's own query key for a preselected variation is `attribute_<attribute-slug>`, but the loop no longer builds such a URL.
 
 ### Block and shortcode
 
 - Block: `blocks/product-swatches/block.json` + `render.php`; registration is discovered by `Blocks\BlockRegistry`.
 - Shortcode: `[beplus_product_swatches product_id="123"]`, registered in `includes/hooks.php`.
-- Both use the shared renderer, so do not assume a single-product variation form is present when changing markup or JavaScript.
+- Both use the shared renderer, so do not assume a single-product variation form is present when changing markup or JavaScript. The block and shortcode render a **display-only** preview (D-008).
 
 ## Source layout
 

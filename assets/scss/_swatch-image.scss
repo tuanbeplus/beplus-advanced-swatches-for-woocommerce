@@ -2,6 +2,8 @@
  * Image swatch type (Material Design 3).
  */
 
+@use 'variables' as *;
+
 .bpaswc-swatch-item--image {
 	padding: 0;
 	background-color: $bpaswc-md-surface-container;

@@ -46,7 +46,8 @@ class ButtonSwatch extends AbstractSwatchType {
 		$shape = $term_data['shape'] ?? beplus_advanced_swatches_for_woocommerce_get_swatch_shape();
 
 		$classes    = $this->build_classes( $term_data, $settings, $is_selected, $is_disabled, $shape );
-		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ) );
+		$tooltip_id = $this->tooltip_link( $term_data, $settings );
+		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ), $tooltip_id );
 
 		$html  = sprintf( '<span class="%s"%s>', esc_attr( implode( ' ', $classes ) ), $attributes );
 		$html .= $this->render_state_layer();
@@ -54,7 +55,7 @@ class ButtonSwatch extends AbstractSwatchType {
 			'<span class="bpaswc-swatch-item__label">%s</span>',
 			esc_html( $term_data['name'] ?? '' )
 		);
-		$html .= $this->render_tooltip( $term_data, $settings );
+		$html .= $this->render_tooltip( $term_data, $settings, $tooltip_id );
 		$html .= '</span>';
 
 		return $html;

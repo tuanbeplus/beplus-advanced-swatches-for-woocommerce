@@ -15,7 +15,6 @@ use BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchRenderer;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\SwatchDataProvider;
 use BeplusAdvancedSwatchesForWoocommerce\Frontend\SingleProduct;
 use BeplusAdvancedSwatchesForWoocommerce\Frontend\ProductLoop;
-use BeplusAdvancedSwatchesForWoocommerce\Frontend\VariationHandler;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\TermMeta;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\AttributeConfig;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\ProductEditor;
@@ -105,10 +104,6 @@ class Plugin {
 			return new ProductLoop( $c );
 		} );
 
-		$this->container->set( VariationHandler::class, function ( Container $c ) {
-			return new VariationHandler( $c );
-		} );
-
 		$this->container->set( TermMeta::class, function ( Container $c ) {
 			return new TermMeta( $c );
 		} );
@@ -153,7 +148,6 @@ class Plugin {
 			SwatchRenderer::class,
 			SingleProduct::class,
 			ProductLoop::class,
-			VariationHandler::class,
 			TermMeta::class,
 			AttributeConfig::class,
 			ProductEditor::class,
@@ -212,15 +206,5 @@ class Plugin {
 			$defaults = beplus_advanced_swatches_for_woocommerce_get_settings();
 			add_option( 'beplus_advanced_swatches_for_woocommerce_settings', $defaults, '', 'yes' );
 		}
-		flush_rewrite_rules();
-	}
-
-	/**
-	 * Plugin deactivation actions.
-	 *
-	 * @return void
-	 */
-	public function deactivate(): void {
-		flush_rewrite_rules();
 	}
 }

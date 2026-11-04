@@ -2,6 +2,9 @@
  * Structural layout shared by every swatch context (Material Design 3).
  */
 
+@use 'variables' as *;
+@use 'mixins' as *;
+
 .bpaswc-swatches {
 	display: block;
 	width: 100%;

@@ -9,18 +9,18 @@
  */
 
 // Foundation.
-@import 'variables';
-@import 'mixins';
+@use 'variables';
+@use 'mixins';
 
 // Components.
-@import 'swatch-base';
-@import 'swatch-color';
-@import 'swatch-image';
-@import 'swatch-button';
-@import 'swatch-select';
-@import 'tooltip';
-@import 'states';
+@use 'swatch-base';
+@use 'swatch-color';
+@use 'swatch-image';
+@use 'swatch-button';
+@use 'swatch-select';
+@use 'tooltip';
+@use 'states';
 
 // Contexts.
-@import 'single';
-@import 'loop';
+@use 'single';
+@use 'loop';

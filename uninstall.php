@@ -32,30 +32,13 @@ if ( is_array( $option_names ) ) {
 	}
 }
 
-// 3. Delete swatch term meta across every WooCommerce attribute taxonomy.
-$taxonomies = function_exists( 'wc_get_attribute_taxonomies' ) ? wc_get_attribute_taxonomies() : array();
+// 3. Delete swatch term meta. A direct query avoids depending on WooCommerce
+// (which may be inactive when this plugin is deleted) and covers termmeta
+// rows belonging to any attribute taxonomy, including already-deleted ones.
+$term_meta_keys = array( 'bpaswc_color', 'bpaswc_image', 'bpaswc_tooltip' );
 
-if ( is_array( $taxonomies ) ) {
-	foreach ( $taxonomies as $taxonomy ) {
-		$tax_name = wc_attribute_taxonomy_name( $taxonomy->attribute_name );
-		$term_ids = get_terms(
-			array(
-				'taxonomy'   => $tax_name,
-				'hide_empty' => false,
-				'fields'     => 'ids',
-			)
-		);
-
-		if ( is_wp_error( $term_ids ) || empty( $term_ids ) ) {
-			continue;
-		}
-
-		foreach ( $term_ids as $term_id ) {
-			delete_term_meta( (int) $term_id, 'bpaswc_color' );
-			delete_term_meta( (int) $term_id, 'bpaswc_image' );
-			delete_term_meta( (int) $term_id, 'bpaswc_tooltip' );
-		}
-	}
+foreach ( $term_meta_keys as $term_meta_key ) {
+	$wpdb->delete( $wpdb->termmeta, array( 'meta_key' => $term_meta_key ) );
 }
 
 // 4. Delete product-level swatch overrides.

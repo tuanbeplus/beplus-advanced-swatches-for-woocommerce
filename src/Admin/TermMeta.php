@@ -59,14 +59,23 @@ class TermMeta extends AbstractModule {
 	 * @return void
 	 */
 	public function render_add_form_fields( string $taxonomy ): void {
+		$fields = $this->get_field_visibility( $taxonomy );
+
 		wp_nonce_field( 'bpaswc_term_meta_action', 'bpaswc_term_meta_nonce' );
 		?>
+		<div class="form-field bpaswc-term-field bpaswc-term-type-note">
+			<p class="description"><?php echo esc_html( $this->get_type_note( $fields['label'] ) ); ?></p>
+		</div>
+
+		<?php if ( $fields['color'] ) : ?>
 		<div class="form-field bpaswc-term-field bpaswc-term-field--color">
 			<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			<input type="text" name="<?php echo esc_attr( self::META_COLOR ); ?>" id="bpaswc-term-color" class="bpaswc-color-picker" value="#000000" data-default-color="#000000">
 			<p class="description"><?php echo esc_html__( 'Used by Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
+		<?php endif; ?>
 
+		<?php if ( $fields['image'] ) : ?>
 		<div class="form-field bpaswc-term-field bpaswc-term-field--image">
 			<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			<div class="bpaswc-term-image-wrapper">
@@ -79,12 +88,15 @@ class TermMeta extends AbstractModule {
 			</div>
 			<p class="description"><?php echo esc_html__( 'Used by Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
+		<?php endif; ?>
 
+		<?php if ( $fields['tooltip'] ) : ?>
 		<div class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
 			<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			<input type="text" name="<?php echo esc_attr( self::META_TOOLTIP ); ?>" id="bpaswc-term-tooltip" value="">
 			<p class="description"><?php echo esc_html__( 'Leave empty to use the term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
+		<?php endif; ?>
 		<?php
 	}
 
@@ -96,6 +108,7 @@ class TermMeta extends AbstractModule {
 	 * @return void
 	 */
 	public function render_edit_form_fields( \WP_Term $term, string $taxonomy ): void {
+		$fields    = $this->get_field_visibility( $taxonomy );
 		$color     = get_term_meta( $term->term_id, self::META_COLOR, true ) ?: '#000000';
 		$image_id  = absint( get_term_meta( $term->term_id, self::META_IMAGE, true ) );
 		$tooltip   = get_term_meta( $term->term_id, self::META_TOOLTIP, true ) ?: '';
@@ -103,6 +116,14 @@ class TermMeta extends AbstractModule {
 
 		wp_nonce_field( 'bpaswc_term_meta_action', 'bpaswc_term_meta_nonce' );
 		?>
+		<tr class="form-field bpaswc-term-field bpaswc-term-type-note">
+			<th scope="row"><?php echo esc_html__( 'Swatch Type', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+			<td>
+				<p class="description"><?php echo esc_html( $this->get_type_note( $fields['label'] ) ); ?></p>
+			</td>
+		</tr>
+
+		<?php if ( $fields['color'] ) : ?>
 		<tr class="form-field bpaswc-term-field bpaswc-term-field--color">
 			<th scope="row">
 				<label for="bpaswc-term-color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
@@ -112,7 +133,9 @@ class TermMeta extends AbstractModule {
 				<p class="description"><?php echo esc_html__( 'Used by Color swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
+		<?php endif; ?>
 
+		<?php if ( $fields['image'] ) : ?>
 		<tr class="form-field bpaswc-term-field bpaswc-term-field--image">
 			<th scope="row">
 				<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
@@ -129,7 +152,9 @@ class TermMeta extends AbstractModule {
 				<p class="description"><?php echo esc_html__( 'Used by Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
+		<?php endif; ?>
 
+		<?php if ( $fields['tooltip'] ) : ?>
 		<tr class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
 			<th scope="row">
 				<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
@@ -139,6 +164,7 @@ class TermMeta extends AbstractModule {
 				<p class="description"><?php echo esc_html__( 'Leave empty to use the term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
+		<?php endif; ?>
 		<?php
 	}
 
@@ -247,6 +273,55 @@ class TermMeta extends AbstractModule {
 
 		$output .= '</div>';
 		return $output;
+	}
+
+	/**
+	 * Determine which swatch fields apply to an attribute's resolved type.
+	 *
+	 * The resolved type is the attribute's own type (falling back to the global
+	 * default), matching what the front end actually renders. Fields the type
+	 * does not use are hidden on the term screen so admins are not offered
+	 * irrelevant controls (e.g. no color/image for a Button/Label attribute).
+	 *
+	 * Hidden fields are simply not rendered, so their saved term meta is left
+	 * untouched on save (see save_term_meta()) and reappears if the type is
+	 * switched back later.
+	 *
+	 * @param string $taxonomy Taxonomy name (e.g. 'pa_size').
+	 * @return array{type:string, label:string, color:bool, image:bool, tooltip:bool}
+	 */
+	private function get_field_visibility( string $taxonomy ): array {
+		$type = $this->get_taxonomy_swatch_type( $taxonomy );
+
+		$labels = array(
+			'color'  => __( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
+			'image'  => __( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
+			'button' => __( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ),
+			'select' => __( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ),
+		);
+
+		return array(
+			'type'    => $type,
+			'label'   => isset( $labels[ $type ] ) ? $labels[ $type ] : $type,
+			'color'   => 'color' === $type,
+			'image'   => 'image' === $type,
+			// Tooltips render on color, image, and button swatches only.
+			'tooltip' => in_array( $type, array( 'color', 'image', 'button' ), true ),
+		);
+	}
+
+	/**
+	 * Explanatory note shown above the term swatch fields.
+	 *
+	 * @param string $label Resolved swatch type label.
+	 * @return string
+	 */
+	private function get_type_note( string $label ): string {
+		return sprintf(
+			/* translators: %s: swatch type label (e.g. "Button / Label"). */
+			__( 'Swatch type: %s. Only the fields used by this type are shown.', 'beplus-advanced-swatches-for-woocommerce' ),
+			$label
+		);
 	}
 
 	/**

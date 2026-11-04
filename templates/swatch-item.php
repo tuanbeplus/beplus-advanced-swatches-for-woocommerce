@@ -36,7 +36,10 @@ if ( ! empty( $is_disabled ) ) {
 	$classes[] = 'bpaswc-swatch-item--out-of-stock';
 }
 
-$tooltip = ! empty( $term['tooltip'] ) ? $term['tooltip'] : ( $term['name'] ?? '' );
+$accessible_name = trim( (string) ( $term['name'] ?? '' ) );
+if ( '' === $accessible_name ) {
+	$accessible_name = (string) ( $term['slug'] ?? '' );
+}
 ?>
 <span class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
 	role="button"
@@ -44,7 +47,7 @@ $tooltip = ! empty( $term['tooltip'] ) ? $term['tooltip'] : ( $term['name'] ?? '
 	data-attribute="<?php echo esc_attr( $attribute ); ?>"
 	data-value="<?php echo esc_attr( $term['slug'] ?? '' ); ?>"
 	data-term-id="<?php echo esc_attr( (string) ( $term['term_id'] ?? '' ) ); ?>"
-	aria-label="<?php echo esc_attr( $tooltip ); ?>"
+	aria-label="<?php echo esc_attr( $accessible_name ); ?>"
 	aria-pressed="<?php echo ! empty( $is_selected ) ? 'true' : 'false'; ?>"
 >
 	<?php if ( 'color' === $type ) : ?>

@@ -20,10 +20,15 @@ class Tooltip {
 	 * Render tooltip markup for a term.
 	 *
 	 * @param array<string, mixed> $term_data Term data.
-	 * @param array<string, mixed> $settings Plugin settings.
+	 * @param array<string, mixed> $settings  Plugin settings.
+	 * @param string               $id        Element id when the tooltip is
+	 *                                        referenced by the swatch via
+	 *                                        aria-describedby; when empty the
+	 *                                        tooltip is purely decorative and
+	 *                                        hidden from assistive tech.
 	 * @return string Escaped HTML (empty string when disabled).
 	 */
-	public static function render( array $term_data, array $settings ): string {
+	public static function render( array $term_data, array $settings, string $id = '' ): string {
 		if ( empty( $settings['tooltip_enabled'] ) ) {
 			return '';
 		}
@@ -37,11 +42,23 @@ class Tooltip {
 
 		$position = ( isset( $settings['tooltip_position'] ) && 'bottom' === $settings['tooltip_position'] ) ? 'bottom' : 'top';
 
-		$html = sprintf(
-			'<span class="bpaswc-tooltip bpaswc-tooltip--%s" role="tooltip" aria-hidden="true">%s</span>',
-			esc_attr( $position ),
-			esc_html( $text )
-		);
+		if ( '' !== $id ) {
+			// A real, referenced tooltip: keep it in the accessibility tree so
+			// aria-describedby can announce it.
+			$html = sprintf(
+				'<span id="%s" class="bpaswc-tooltip bpaswc-tooltip--%s" role="tooltip">%s</span>',
+				esc_attr( $id ),
+				esc_attr( $position ),
+				esc_html( $text )
+			);
+		} else {
+			// Decorative duplicate of the swatch name: hide from assistive tech.
+			$html = sprintf(
+				'<span class="bpaswc-tooltip bpaswc-tooltip--%s" role="tooltip" aria-hidden="true">%s</span>',
+				esc_attr( $position ),
+				esc_html( $text )
+			);
+		}
 
 		/**
 		 * Filter the tooltip HTML.

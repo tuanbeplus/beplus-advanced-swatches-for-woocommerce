@@ -2,6 +2,8 @@
  * Product loop / archive context — compact Material Design 3 swatches.
  */
 
+@use 'variables' as *;
+
 .bpaswc-loop-swatches {
 	display: block;
 	margin: 8px 0;

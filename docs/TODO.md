@@ -6,16 +6,26 @@ _None open from the audited set. New findings are added here as they are confirm
 
 ## Open quality work
 
-- [ ] Add group/tooltip accessibility relationships.
-- [ ] Decide whether to remove or use unused variation AJAX route and localized asset data.
-- [ ] Reduce per-term lookups in `SwatchDataProvider` for large catalogs.
-- [ ] Improve asset enqueue scoping without breaking shortcode/block pages.
 - [ ] Install/run PHPCS in a reproducible local/CI environment.
 - [ ] Add browser smoke tests for variation interaction.
-- [ ] Migrate Sass from deprecated `@import` to `@use`.
 
 ## Completed recently
 
+- [x] **2026-11-04:** The attribute term add/edit screen now shows only the swatch fields used by the attribute's resolved swatch type: color → Swatch Color + tooltip; image → Swatch Image + tooltip; button → tooltip only; select → no swatch fields. A short "Swatch type: …" note explains the restriction. Hidden fields keep their saved term meta (only posted keys are written).
+- [x] **2026-11-04 (Group 4):** Front-end assets are scoped — `AssetLoader::enqueue_frontend()` loads only on WooCommerce product/shop views or when the queried content / active block-theme template embeds the shortcode, our block, or a `woocommerce/*` block. The `beplus_advanced_swatches_for_woocommerce_load_frontend_assets` filter is the escape hatch (M5). See `DECISIONS.md` D-012.
+- [x] **2026-11-04 (Group 4):** Accessibility — swatch groups are `role="group"` with `aria-labelledby`/`aria-label`; each swatch's `aria-label` is the term name, and informative tooltips are linked via `aria-describedby` (decorative ones stay `aria-hidden`) (M6). See `DECISIONS.md` D-013.
+- [x] **2026-11-04 (Group 4):** `SwatchDataProvider` primes term + termmeta object caches per group with one `get_terms()` and memoises resolved terms per `taxonomy|slug`, removing the per-option `get_term_by()` + `get_term_meta()` calls on loop pages (M7).
+- [x] **2026-11-04 (Group 4):** Migrated all `assets/scss/*` from deprecated `@import` to `@use`; the build emits no deprecation warnings and the compiled CSS is byte-identical (L10).
+- [x] **2026-11-04 (Group 4):** `blocks/product-swatches/view.js` calls `init()` with no argument (the selector was ignored) (L4).
+
+- [x] **2026-11-04 (Group 3):** Removed the dead `VariationHandler` (never-called admin-AJAX endpoint + `get_variation_matrix()`) and stopped localizing the unused front-end `restUrl`/`ajaxUrl`/`nonce`/`ajaxNonce` keys (M3 + L7).
+- [x] **2026-11-04 (Group 3):** `Container` is now PSR-11-compliant: `has()` only reports registered/resolved services and `get()` throws for an unregistered id (no more `class_exists` auto-instantiation) (L3). See `DECISIONS.md` D-010.
+- [x] **2026-11-04 (Group 3):** `ProductEditor::get_product_config()` is the single `static` reader of `_bpaswc_swatch_config`; `SwatchDataProvider` delegates to it (L6).
+- [x] **2026-11-04 (Group 3):** Dropped the pointless `flush_rewrite_rules()` and the empty deactivation hook/method — the plugin registers no rewrite rules (L8).
+- [x] **2026-11-04 (Group 3):** `AssetLoader::enqueue_admin()` no longer loads on every `post.php`/`post-new.php` when `get_current_screen()` is unavailable (L9).
+- [x] **2026-11-04 (Group 3):** Uninstall now deletes `bpaswc_color`/`bpaswc_image`/`bpaswc_tooltip` term meta with direct `$wpdb->delete()`, so cleanup no longer depends on WooCommerce being active (uninstall hardening).
+- [x] **2026-11-04 (Group 3):** L5 closed as **not a bug** — `readme.txt` "Tested up to: 7.1" matches the installed WordPress 7.1.4.
+- [x] **2026-11-04 (Group 3):** L11 (`index.php` stubs) **declined** — see `DECISIONS.md` D-011.
 - [x] **2026-11-04 (Group 2):** The Product Swatches block and `[beplus_product_swatches]` shortcode are now a **display-only** preview (`.bpaswc-swatches--display-only` / `data-bpaswc-display-only="1"`): swatch items are non-interactive, the clear link is suppressed, and pointer/hover affordances are removed. See `DECISIONS.md` D-008.
 - [x] **2026-11-04 (Group 2):** `loop_lazy_load` is now loop-scoped — `SwatchRenderer::render_group()` forces it off for single-product rendering. See `DECISIONS.md` D-009.
 - [x] **2026-11-04 (Group 2):** Removed dead product-wide override handling (`resolve_type()`/`resolve_shape()` branches and the `override`/`type`/`shape`/`tooltip` keys written by `ProductEditor::persist_swatch_config()`).

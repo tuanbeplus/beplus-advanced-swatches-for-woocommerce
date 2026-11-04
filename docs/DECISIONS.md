@@ -82,3 +82,39 @@ This document records implementation decisions that future maintainers should pr
 **Why:** The label promises loop-only behaviour, and lazy-loading the main single-product swatch image delays the primary view.
 
 **Consequence:** `ImageSwatch` may keep reading `$settings['loop_lazy_load']`, but callers must not enable it for single-product rendering.
+
+## D-010 — The service container only resolves explicitly registered services
+
+**Status:** Active  
+**Decision:** `Container::has()` reports a service only when it is explicitly registered (via `set()`) or already resolved; `Container::get()` throws `InvalidArgumentException` for an unregistered id. The container does not auto-instantiate arbitrary existing class names.
+
+**Why:** The previous `class_exists()` fallback made `has()`/`get()` silently construct any loadable class, which hid registration mistakes and coupled the container to the global autoloader instead of the declared service graph.
+
+**Consequence:** Every service must be registered in `Plugin::register_services()` before it is resolved. When adding a module, add both its `set()` definition and its entry in the module list. Use `beplus_advanced_swatches_for_woocommerce_container()->get()` only for registered classes.
+
+## D-011 — No `index.php` silence stubs in code directories
+
+**Status:** Active (declined)  
+**Decision:** The plugin does **not** ship `index.php` "Silence is golden." stubs in its code directories.
+
+**Why:** The team's other plugins published on WordPress.org do not ship them either, so it is not a house convention. The stubs only prevent directory listing on a misconfigured server (`Options +Indexes` / `autoindex on`) and do nothing against direct file access; modern hosts already disable directory listing. Every plugin PHP file already exits on `if ( ! defined( 'ABSPATH' ) )`, which is the protection that actually matters.
+
+**Consequence:** A directory-listing warning from a security scanner or plugin-review tool should be accepted as noise, not "fixed" by re-adding stubs.
+
+## D-012 — Front-end assets load only where swatches can render
+
+**Status:** Active  
+**Decision:** `AssetLoader::enqueue_frontend()` enqueues the compiled front-end CSS/JS only when the request is a WooCommerce product/shop view (`is_wc_context()`), or when the queried post content (`content_embeds_swatches()`) or the active block-theme template (`block_template_embeds_swatches()`) embeds the `[beplus_product_swatches]` shortcode, the plugin's `beplus-advanced-swatches/product-swatches` block, or any `woocommerce/*` block. Any `woocommerce/*` block counts because the plugin's loop and single-product hooks fire inside WooCommerce-rendered product markup.
+
+**Why:** Loading the CSS/JS on every front-end request (the previous behaviour) penalised sites that never render swatches. Detecting the embed lets us scope the payload without silently breaking pages that do use it.
+
+**Consequence:** The detection is deliberately conservative. Sites that render swatches through a path it cannot see (page builders, custom PHP templates, widgets, a template part included outside the queried content) must opt back in with the `beplus_advanced_swatches_for_woocommerce_load_frontend_assets` filter. When adding a new launch point for swatches, extend one of the `*_embeds_swatches()` helpers (or document the filter requirement) rather than reverting to an unconditional load.
+
+## D-013 — Swatch accessibility semantics
+
+**Status:** Active  
+**Decision:** A swatch group is a `role="group"` labelled by its rendered attribute label (`aria-labelledby` → the label's `id`) or, when no label is rendered, by the plain label text (`aria-label`). Each swatch control's `aria-label` is the **term name** (falling back to the slug) — never the tooltip text. A tooltip whose text adds information beyond the accessible name is referenced via `aria-describedby` and exposed to assistive tech (`id` + `role="tooltip"`); a tooltip whose text merely repeats the name is decorative and stays `aria-hidden="true"`.
+
+**Why:** The previous markup used the tooltip text as the `aria-label`, exposed decorative tooltips, and left groups unnamed, so screen-reader users heard duplicated or misleading labels and could not tell a group's purpose.
+
+**Consequence:** `AbstractSwatchType::tooltip_link()` decides whether a tooltip is informative (returns an id) or decorative (returns `''`); `Tooltip::render()` must keep honouring that distinction. When changing tooltip text logic, keep the "informative vs. decorative" test in the one place (`tooltip_link()`), and keep `aria-label` tied to the term name so custom and taxonomy terms both announce correctly. The theme `templates/swatch-item.php` override must mirror the same `aria-label` rule.

@@ -31,6 +31,23 @@ class SwatchDataProvider extends AbstractModule {
 	private array $cache = array();
 
 	/**
+	 * Per-request cache of resolved term data, keyed by "taxonomy|slug".
+	 *
+	 * Avoids repeating the same term lookups/meta reads across the products in
+	 * a loop and across loop + single renders.
+	 *
+	 * @var array<string, array{term_id:int, name:string, color:string, image_id:int, tooltip:string, image_url:string}>
+	 */
+	private array $term_cache = array();
+
+	/**
+	 * Term sets whose term/meta object caches have already been primed.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $primed_term_sets = array();
+
+	/**
 	 * Register hooks (none — consumed by the renderer).
 	 *
 	 * @return void
@@ -142,12 +159,14 @@ class SwatchDataProvider extends AbstractModule {
 	/**
 	 * Retrieve a product's config meta (per-product override).
 	 *
+	 * Delegates to `ProductEditor` so there is a single reader for the
+	 * `_bpaswc_swatch_config` meta (see L6 in AGENTS.md).
+	 *
 	 * @param int $product_id Product ID.
 	 * @return array<string, mixed>
 	 */
 	public function get_product_config( int $product_id ): array {
-		$config = get_post_meta( $product_id, ProductEditor::META_CONFIG, true );
-		return is_array( $config ) ? $config : array();
+		return ProductEditor::get_product_config( $product_id );
 	}
 
 	/**
@@ -254,6 +273,13 @@ class SwatchDataProvider extends AbstractModule {
 		$label    = wc_attribute_label( $attribute_name );
 
 		$terms = array();
+		if ( '' !== $taxonomy ) {
+			// Prime the term + termmeta object caches for this group's options
+			// in one query, so the per-option lookups below are cache hits
+			// (matters on loop pages with many products sharing a taxonomy).
+			$this->prime_terms( $taxonomy, $options );
+		}
+
 		foreach ( $options as $option ) {
 			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index );
 		}
@@ -274,6 +300,87 @@ class SwatchDataProvider extends AbstractModule {
 		}
 
 		return $group;
+	}
+
+	/**
+	 * Prime the term and termmeta object caches for a set of slugs.
+	 *
+	 * Runs a single `get_terms()` query per distinct taxonomy+slug-set so the
+	 * subsequent per-option `get_term_by()` / `get_term_meta()` calls are
+	 * served from the object cache instead of issuing a query each.
+	 *
+	 * @param string            $taxonomy Taxonomy name.
+	 * @param array<int, mixed> $slugs    Term slugs for the group.
+	 * @return void
+	 */
+	private function prime_terms( string $taxonomy, array $slugs ): void {
+		if ( '' === $taxonomy || empty( $slugs ) || ! taxonomy_exists( $taxonomy ) ) {
+			return;
+		}
+
+		$clean = array();
+		foreach ( $slugs as $slug ) {
+			$clean[] = (string) $slug;
+		}
+		$clean = array_values( array_unique( $clean ) );
+		sort( $clean );
+
+		$key = $taxonomy . '|' . md5( implode( ',', $clean ) );
+		if ( isset( $this->primed_term_sets[ $key ] ) ) {
+			return;
+		}
+		$this->primed_term_sets[ $key ] = true;
+
+		get_terms(
+			array(
+				'taxonomy'               => $taxonomy,
+				'slug'                   => $clean,
+				'hide_empty'             => false,
+				'update_term_meta_cache' => true,
+			)
+		);
+	}
+
+	/**
+	 * Resolve a taxonomy term (and its swatch meta) for one option slug.
+	 *
+	 * Results are memoised per request. Returns the option slug as the display
+	 * name when no matching term exists (custom/unknown option).
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @param string $option   Option slug.
+	 * @return array{term_id:int, name:string, color:string, image_id:int, tooltip:string, image_url:string}
+	 */
+	private function resolve_term( string $taxonomy, string $option ): array {
+		$key = $taxonomy . '|' . $option;
+		if ( isset( $this->term_cache[ $key ] ) ) {
+			return $this->term_cache[ $key ];
+		}
+
+		$resolved = array(
+			'term_id'   => 0,
+			'name'      => $option,
+			'color'     => '',
+			'image_id'  => 0,
+			'tooltip'   => '',
+			'image_url' => '',
+		);
+
+		$term = get_term_by( 'slug', $option, $taxonomy );
+		if ( $term && ! is_wp_error( $term ) ) {
+			$resolved['term_id']   = (int) $term->term_id;
+			$resolved['name']      = $term->name;
+			$resolved['color']     = (string) get_term_meta( $term->term_id, TermMeta::META_COLOR, true );
+			$resolved['image_id']  = absint( get_term_meta( $term->term_id, TermMeta::META_IMAGE, true ) );
+			$resolved['tooltip']   = (string) get_term_meta( $term->term_id, TermMeta::META_TOOLTIP, true );
+			$resolved['image_url'] = $resolved['image_id']
+				? (string) wp_get_attachment_image_url( $resolved['image_id'], 'woocommerce_thumbnail' )
+				: '';
+		}
+
+		$this->term_cache[ $key ] = $resolved;
+
+		return $resolved;
 	}
 
 	/**
@@ -298,15 +405,13 @@ class SwatchDataProvider extends AbstractModule {
 		$tooltip   = '';
 
 		if ( '' !== $taxonomy ) {
-			$term = get_term_by( 'slug', $option, $taxonomy );
-			if ( $term && ! is_wp_error( $term ) ) {
-				$term_id   = (int) $term->term_id;
-				$name      = $term->name;
-				$color     = (string) get_term_meta( $term_id, TermMeta::META_COLOR, true );
-				$image_id  = absint( get_term_meta( $term_id, TermMeta::META_IMAGE, true ) );
-				$tooltip   = (string) get_term_meta( $term_id, TermMeta::META_TOOLTIP, true );
-				$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
-			}
+			$resolved  = $this->resolve_term( $taxonomy, $option );
+			$term_id   = $resolved['term_id'];
+			$name      = $resolved['name'];
+			$color     = $resolved['color'];
+			$image_id  = $resolved['image_id'];
+			$tooltip   = $resolved['tooltip'];
+			$image_url = $resolved['image_url'];
 		}
 
 		// Per-product override check for custom attributes or term-level customizations.

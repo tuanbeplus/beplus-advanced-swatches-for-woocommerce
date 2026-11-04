@@ -2,6 +2,8 @@
  * Enhanced select dropdown — MD3 outlined text field.
  */
 
+@use 'variables' as *;
+
 .bpaswc-swatch-group--select {
 	.bpaswc-select {
 		display: block;

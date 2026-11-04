@@ -2,6 +2,8 @@
  * Color swatch type (Material Design 3).
  */
 
+@use 'variables' as *;
+
 .bpaswc-swatch-item--color {
 	// MD3 tonal container behind the colour chip for contrast on light colours.
 	background-color: $bpaswc-md-surface-container;

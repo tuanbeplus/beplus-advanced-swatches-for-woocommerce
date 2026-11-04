@@ -2,6 +2,8 @@
  * Button / label swatch type — MD3 outlined assist chip.
  */
 
+@use 'variables' as *;
+
 .bpaswc-swatch-item--button {
 	width: auto;
 	min-width: $bpaswc-width;

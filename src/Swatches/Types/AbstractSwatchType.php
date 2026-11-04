@@ -18,6 +18,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 abstract class AbstractSwatchType implements SwatchTypeInterface {
 
 	/**
+	 * Monotonic counter for unique tooltip element ids within a request.
+	 *
+	 * @var int
+	 */
+	private static int $tooltip_sequence = 0;
+
+	/**
 	 * Build the list of CSS classes for a swatch item.
 	 *
 	 * @param array<string, mixed> $term_data Term data.
@@ -60,30 +67,34 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	}
 
 	/**
-	 * Build data-* attributes for the swatch button.
+	 * Build data-* and ARIA attributes for the swatch button.
 	 *
 	 * @param array<string, mixed> $term_data Term data.
 	 * @param string               $attribute Attribute name.
 	 * @param bool                 $is_disabled Disabled state.
 	 * @param bool                 $is_selected Selected state.
 	 * @param string               $image_url Optional variation image url for loop swap.
+	 * @param string               $describedby Optional id of a tooltip that adds
+	 *                                          information beyond the accessible name.
 	 * @return string
 	 */
-	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $image_url = '' ): string {
-		$tooltip = ! empty( $term_data['tooltip'] ) ? $term_data['tooltip'] : ( $term_data['name'] ?? '' );
-
+	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $image_url = '', string $describedby = '' ): string {
 		$attributes = array(
-			'role'               => 'button',
-			'tabindex'           => $is_disabled ? '-1' : '0',
-			'data-attribute'     => $attribute,
-			'data-value'         => $term_data['slug'] ?? '',
-			'data-term-id'       => (string) ( $term_data['term_id'] ?? '' ),
-			'aria-label'         => $tooltip,
-			'aria-pressed'       => $is_selected ? 'true' : 'false',
+			'role'           => 'button',
+			'tabindex'       => $is_disabled ? '-1' : '0',
+			'data-attribute' => $attribute,
+			'data-value'     => $term_data['slug'] ?? '',
+			'data-term-id'   => (string) ( $term_data['term_id'] ?? '' ),
+			'aria-label'     => $this->accessible_name( $term_data ),
+			'aria-pressed'   => $is_selected ? 'true' : 'false',
 		);
 
 		if ( $is_disabled ) {
 			$attributes['aria-disabled'] = 'true';
+		}
+
+		if ( '' !== $describedby ) {
+			$attributes['aria-describedby'] = $describedby;
 		}
 
 		if ( ! empty( $image_url ) ) {
@@ -96,6 +107,46 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 		}
 
 		return $output;
+	}
+
+	/**
+	 * The accessible name for a swatch (term name, falling back to the slug).
+	 *
+	 * @param array<string, mixed> $term_data Term data.
+	 * @return string
+	 */
+	protected function accessible_name( array $term_data ): string {
+		$name = isset( $term_data['name'] ) ? trim( (string) $term_data['name'] ) : '';
+
+		if ( '' !== $name ) {
+			return $name;
+		}
+
+		return isset( $term_data['slug'] ) ? (string) $term_data['slug'] : '';
+	}
+
+	/**
+	 * Return the id of a tooltip that adds information beyond the accessible
+	 * name, or an empty string when no such tooltip is rendered.
+	 *
+	 * A tooltip whose text merely repeats the swatch name is decorative (the
+	 * name is already exposed via `aria-label`), so it is not referenced.
+	 *
+	 * @param array<string, mixed> $term_data Term data.
+	 * @param array<string, mixed> $settings  Settings.
+	 * @return string
+	 */
+	protected function tooltip_link( array $term_data, array $settings ): string {
+		if ( empty( $settings['tooltip_enabled'] ) ) {
+			return '';
+		}
+
+		$text = isset( $term_data['tooltip'] ) ? trim( (string) $term_data['tooltip'] ) : '';
+		if ( '' === $text || $text === $this->accessible_name( $term_data ) ) {
+			return '';
+		}
+
+		return 'bpaswc-tooltip-' . ++self::$tooltip_sequence;
 	}
 
 	/**
@@ -116,9 +167,11 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 *
 	 * @param array<string, mixed> $term_data Term data.
 	 * @param array<string, mixed> $settings Settings.
+	 * @param string               $id Element id when the tooltip is referenced
+	 *                                 via aria-describedby, else ''.
 	 * @return string
 	 */
-	protected function render_tooltip( array $term_data, array $settings ): string {
-		return Tooltip::render( $term_data, $settings );
+	protected function render_tooltip( array $term_data, array $settings, string $id = '' ): string {
+		return Tooltip::render( $term_data, $settings, $id );
 	}
 }

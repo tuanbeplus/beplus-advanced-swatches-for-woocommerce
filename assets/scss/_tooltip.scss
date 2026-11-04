@@ -5,6 +5,8 @@
  * `box-sizing: border-box` reset cannot collapse it.
  */
 
+@use 'variables' as *;
+
 .bpaswc-swatch-item .bpaswc-tooltip {
 	position: absolute;
 	left: 50%;

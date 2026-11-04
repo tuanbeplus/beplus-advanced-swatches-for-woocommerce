@@ -78,7 +78,7 @@ class ProductEditor extends AbstractModule {
 	 */
 	public function get_panel_html( int $product_id ): string {
 		$product  = $product_id ? wc_get_product( $product_id ) : null;
-		$config   = $this->get_product_config( $product_id );
+		$config   = self::get_product_config( $product_id );
 		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
 
 		// Retrieve all variation attributes configured on this product.
@@ -413,10 +413,13 @@ class ProductEditor extends AbstractModule {
 	/**
 	 * Get product swatch config array.
 	 *
+	 * Static so the front-end data provider (and any integrator) can read the
+	 * same config through a single source of truth.
+	 *
 	 * @param int $product_id Product ID.
 	 * @return array<string, mixed>
 	 */
-	public function get_product_config( int $product_id ): array {
+	public static function get_product_config( int $product_id ): array {
 		$config = get_post_meta( $product_id, self::META_CONFIG, true );
 		return is_array( $config ) ? $config : array();
 	}

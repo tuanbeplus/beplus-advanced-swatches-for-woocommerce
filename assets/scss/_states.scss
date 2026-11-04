@@ -5,6 +5,9 @@
  * rounded) and the Styling tab choice: border, checkmark, or offset ring.
  */
 
+@use 'variables' as *;
+@use 'mixins' as *;
+
 // Room so an offset ring or corner badge is not clipped by the row.
 .bpaswc-swatch-group:has(.bpaswc-swatch-item--style-border) .bpaswc-swatch-group__items,
 .bpaswc-swatch-group:has(.bpaswc-swatch-item--style-ring) .bpaswc-swatch-group__items,

@@ -2,6 +2,8 @@
  * Reusable mixins for swatch rendering (Material Design 3 flavoured).
  */
 
+@use 'variables' as *;
+
 @mixin bpaswc-swatch-base {
 	position: relative;
 	box-sizing: border-box;

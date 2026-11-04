@@ -132,7 +132,6 @@ function beplus_advanced_swatches_for_woocommerce_missing_wc_notice(): void {
 }
 
 register_activation_hook( __FILE__, 'beplus_advanced_swatches_for_woocommerce_activate' );
-register_deactivation_hook( __FILE__, 'beplus_advanced_swatches_for_woocommerce_deactivate' );
 
 /**
  * Activation hook callback.
@@ -160,14 +159,4 @@ function beplus_advanced_swatches_for_woocommerce_activate(): void {
 
 	$plugin = new \BeplusAdvancedSwatchesForWoocommerce\Core\Plugin();
 	$plugin->activate();
-}
-
-/**
- * Deactivation hook callback.
- *
- * @return void
- */
-function beplus_advanced_swatches_for_woocommerce_deactivate(): void {
-	$plugin = new \BeplusAdvancedSwatchesForWoocommerce\Core\Plugin();
-	$plugin->deactivate();
 }
