@@ -755,13 +755,13 @@ class SettingsRegistry extends AbstractModule {
 						</td>
 					</tr>
 					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">
-						<th scope="row"><?php echo esc_html__( 'Swap Image on Hover', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+						<th scope="row"><?php echo esc_html__( 'Swap Image on Click', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 						<td>
 							<label class="bpaswc-switch">
 								<input type="checkbox" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[loop_image_swap]" value="1" <?php checked( $image_swap ); ?>>
 								<span class="bpaswc-switch__slider"></span>
 							</label>
-							<span class="bpaswc-switch__label"><?php echo esc_html__( 'Swap the loop product thumbnail to matching variation image when hovering a swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
+							<span class="bpaswc-switch__label"><?php echo esc_html__( 'Swap the loop product thumbnail to the matching variation image when a swatch is clicked', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
 						</td>
 					</tr>
 					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">

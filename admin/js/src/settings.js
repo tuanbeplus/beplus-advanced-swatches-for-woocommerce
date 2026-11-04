@@ -238,6 +238,173 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Read `bpaswc_product_attrs[...]` fields in the Swatches panel and build
+	 * the nested payload the REST endpoint expects.
+	 *
+	 * Checkboxes are only included when checked, matching the PHP save handler
+	 * which treats the presence of the key as "on".
+	 *
+	 * @return {Object} Nested attribute configuration keyed by attribute name.
+	 */
+	function collectProductAttrConfig() {
+		const $panel = $( '#bpaswc_swatches_panel' );
+		const payload = {};
+
+		$panel.find( 'input, select, textarea' ).each( function () {
+			const $field = $( this );
+			const name = $field.attr( 'name' ) || '';
+			const match = name.match( /^bpaswc_product_attrs\[([^\]]+)\](.*)$/ );
+
+			if ( ! match ) {
+				return;
+			}
+
+			const type = ( $field.attr( 'type' ) || '' ).toLowerCase();
+			if ( 'button' === type || 'submit' === type || 'file' === type ) {
+				return;
+			}
+			if ( 'checkbox' === type && ! $field.is( ':checked' ) ) {
+				return;
+			}
+
+			const path = [];
+			match[ 2 ].replace( /\[([^\]]*)\]/g, function ( ignored, key ) {
+				path.push( key );
+				return '';
+			} );
+
+			if ( ! path.length ) {
+				return;
+			}
+
+			const attrName = match[ 1 ];
+			const value = 'checkbox' === type ? ( $field.val() || '1' ) : $field.val();
+
+			if ( typeof payload[ attrName ] !== 'object' || null === payload[ attrName ] ) {
+				payload[ attrName ] = {};
+			}
+
+			let bucket = payload[ attrName ];
+
+			path.forEach( function ( key, index ) {
+				if ( index === path.length - 1 ) {
+					bucket[ key ] = value;
+					return;
+				}
+				if ( typeof bucket[ key ] !== 'object' || null === bucket[ key ] ) {
+					bucket[ key ] = {};
+				}
+				bucket = bucket[ key ];
+			} );
+		} );
+
+		return payload;
+	}
+
+	/**
+	 * Persist the Swatches tab via the REST endpoint (AJAX save, no Update).
+	 */
+	function saveProductSwatches() {
+		const $panel = $( '#bpaswc_swatches_panel' );
+		if ( ! $panel.length ) {
+			return;
+		}
+
+		const admin = window.bpaswcAdmin || {};
+		const i18n = admin.i18n || {};
+		const $btn = $( '.bpaswc-save-swatches-btn' );
+		const $status = $( '.bpaswc-save-swatches-status' );
+		const productId = parseInt( $( '#post_ID' ).val(), 10 ) || 0;
+
+		if ( ! productId ) {
+			$status
+				.removeClass( 'is-success' )
+				.addClass( 'is-error' )
+				.text( i18n.invalidProduct || 'Save the product once before syncing swatches.' );
+			return;
+		}
+
+		if ( ! admin.restUrl || ! admin.nonce ) {
+			$status
+				.removeClass( 'is-success' )
+				.addClass( 'is-error' )
+				.text( i18n.error || 'Something went wrong.' );
+			return;
+		}
+
+		$btn.prop( 'disabled', true ).addClass( 'is-busy' );
+		$status.removeClass( 'is-success is-error' ).text( i18n.saving || 'Saving…' );
+
+		$.ajax( {
+			url: admin.restUrl + 'product-swatches/' + productId,
+			method: 'POST',
+			contentType: 'application/json',
+			data: JSON.stringify( { attributes: collectProductAttrConfig() } ),
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', admin.nonce );
+			},
+		} )
+			.done( function () {
+				$status
+					.removeClass( 'is-error' )
+					.addClass( 'is-success' )
+					.text( i18n.swatchesSaved || 'Swatches saved.' );
+			} )
+			.fail( function ( xhr ) {
+				let message = i18n.error || 'Something went wrong.';
+				if ( xhr && xhr.responseJSON && xhr.responseJSON.message ) {
+					message = xhr.responseJSON.message;
+				}
+				$status
+					.removeClass( 'is-success' )
+					.addClass( 'is-error' )
+					.text( message );
+			} )
+			.always( function () {
+				$btn.prop( 'disabled', false ).removeClass( 'is-busy' );
+			} );
+	}
+
+	/**
+	 * Re-render the Swatches panel from the server.
+	 *
+	 * Called after WooCommerce saves the Attributes tab (`woocommerce_attributes_saved`)
+	 * so option/value changes show up in the Swatches table without a page reload.
+	 */
+	function refreshSwatchesPanel() {
+		const admin = window.bpaswcAdmin || {};
+		const $panel = $( '#bpaswc_swatches_panel' );
+
+		if ( ! $panel.length ) {
+			return;
+		}
+
+		const productId = parseInt( $( '#post_ID' ).val(), 10 ) || 0;
+		if ( ! productId || ! admin.restUrl || ! admin.nonce ) {
+			return;
+		}
+
+		$panel.css( 'opacity', 0.5 );
+
+		$.ajax( {
+			url: admin.restUrl + 'product-swatches/' + productId,
+			method: 'GET',
+			beforeSend: function ( xhr ) {
+				xhr.setRequestHeader( 'X-WP-Nonce', admin.nonce );
+			},
+		} )
+			.done( function ( response ) {
+				if ( response && typeof response.html === 'string' ) {
+					$panel.html( response.html );
+					initColorPickers( $panel );
+				}
+			} )
+			.always( function () {
+				$panel.css( 'opacity', '' );
+			} );
+	}
+
+	/**
 	 * Product editor swatch tab handlers.
 	 */
 	function initProductEditor() {
@@ -337,6 +504,18 @@ const $ = require( 'jquery' );
 			$wrapper.find( '.bpaswc-term-media__url' ).val( '' ).trigger( 'change' );
 			$wrapper.find( '.bpaswc-term-media__preview' ).hide().find( 'img' ).attr( 'src', '' );
 			$btn.hide();
+		} );
+
+		// AJAX save for the Swatches tab — syncs without clicking Update.
+		$( document ).on( 'click', '.bpaswc-save-swatches-btn', function ( e ) {
+			e.preventDefault();
+			saveProductSwatches();
+		} );
+
+		// WooCommerce saves the Attributes tab over AJAX and fires this event;
+		// re-render the Swatches panel so new/removed option values appear.
+		$( document.body ).on( 'woocommerce_attributes_saved', function () {
+			refreshSwatchesPanel();
 		} );
 	}
 

@@ -9,6 +9,7 @@
 namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+use BeplusAdvancedSwatchesForWoocommerce\Core\HookManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -18,6 +19,7 @@ class AttributeConfig extends AbstractModule {
 
 	public const OPT_ATTR_TYPE_PREFIX  = 'bpaswc_attr_type_';
 	public const OPT_ATTR_SHAPE_PREFIX = 'bpaswc_attr_shape_';
+	public const OPT_ATTR_LOOP_PREFIX  = 'bpaswc_attr_loop_';
 
 	/**
 	 * Register hooks.
@@ -62,6 +64,14 @@ class AttributeConfig extends AbstractModule {
 			</select>
 			<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
+
+		<div class="form-field bpaswc-attr-field">
+			<label for="bpaswc-attr-loop">
+				<input type="checkbox" name="bpaswc_attr_loop" id="bpaswc-attr-loop" value="1" checked>
+				<?php echo esc_html__( 'Display in the Products Loop / Archives', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+			</label>
+			<p class="description"><?php echo esc_html__( 'Show this attribute as swatches on shop and archive product cards. Enabled by default.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
 		<?php
 	}
 
@@ -78,6 +88,7 @@ class AttributeConfig extends AbstractModule {
 
 		$current_type  = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
 		$current_shape = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+		$loop_visible  = 'no' !== get_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, 'yes' );
 
 		wp_nonce_field( 'bpaswc_save_attribute_config', 'bpaswc_attr_config_nonce' );
 		?>
@@ -111,6 +122,19 @@ class AttributeConfig extends AbstractModule {
 				<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
+
+		<tr class="form-field bpaswc-attr-field">
+			<th scope="row">
+				<label for="bpaswc-attr-loop"><?php echo esc_html__( 'Product Loop', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<label for="bpaswc-attr-loop">
+					<input type="checkbox" name="bpaswc_attr_loop" id="bpaswc-attr-loop" value="1" <?php checked( $loop_visible ); ?>>
+					<?php echo esc_html__( 'Display this attribute in the product loop', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+				</label>
+				<p class="description"><?php echo esc_html__( 'Show this attribute as swatches on shop and archive product cards. Enabled by default.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
 		<?php
 	}
 
@@ -141,6 +165,10 @@ class AttributeConfig extends AbstractModule {
 		if ( in_array( $shape, $valid_shapes, true ) ) {
 			update_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, $shape );
 		}
+
+		// Loop visibility: checked = "yes", unchecked = "no" (default "yes").
+		$loop_visible = isset( $_POST['bpaswc_attr_loop'] ) ? 'yes' : 'no';
+		update_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, $loop_visible );
 	}
 
 	/**
@@ -154,6 +182,38 @@ class AttributeConfig extends AbstractModule {
 	public function delete_attribute_options( int $attr_id, string $name, string $taxonomy ): void {
 		delete_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id );
+	}
+
+	/**
+	 * Whether an attribute taxonomy should show swatches in the product loop.
+	 *
+	 * Defaults to true (shown) when the attribute has no explicit setting, so
+	 * existing attributes keep displaying in loops until an admin opts out.
+	 * Custom (non-taxonomy) attributes always return true.
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color').
+	 * @return bool
+	 */
+	public static function is_loop_visible_for_taxonomy( string $taxonomy ): bool {
+		$visible = true;
+
+		$clean_name = str_replace( 'pa_', '', $taxonomy );
+		$attr_id    = ( '' !== $clean_name && function_exists( 'wc_attribute_taxonomy_id_by_name' ) )
+			? (int) wc_attribute_taxonomy_id_by_name( $clean_name )
+			: 0;
+
+		if ( $attr_id > 0 ) {
+			$visible = 'no' !== get_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, 'yes' );
+		}
+
+		/**
+		 * Filter whether an attribute is shown in the product loop.
+		 *
+		 * @param bool   $visible  Whether the attribute is visible in loops.
+		 * @param string $taxonomy Taxonomy name (or '' for custom attributes).
+		 */
+		return (bool) apply_filters( HookManager::FILTER_ATTR_LOOP_VISIBLE, $visible, $taxonomy );
 	}
 
 	/**

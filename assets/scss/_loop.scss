@@ -23,8 +23,8 @@
 	}
 
 	.bpaswc-swatch-item {
-		width: 24px;
-		height: 24px;
+		width: 32px;
+		height: 32px;
 		cursor: pointer;
 
 		// Lighter elevation in the denser card layout.
@@ -38,8 +38,8 @@
 	.bpaswc-swatch-item--button {
 		width: auto;
 		height: auto;
-		min-width: 24px;
-		min-height: 24px;
+		min-width: 32px;
+		min-height: 32px;
 		padding: 2px 8px;
 	}
 
@@ -48,14 +48,9 @@
 	}
 
 	.bpaswc-swatch-more {
-		min-width: 24px;
-		height: 24px;
+		min-width: 32px;
+		height: 32px;
 		font-size: calc(#{$bpaswc-font-more} * 0.9);
-	}
-
-	// Tooltips are suppressed in cramped loop cards.
-	.bpaswc-tooltip {
-		display: none;
 	}
 
 	// Ripple is unnecessary on hover-preview loop swatches.

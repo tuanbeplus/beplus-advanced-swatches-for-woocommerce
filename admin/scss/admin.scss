@@ -499,6 +499,32 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		}
 	}
 
+	.bpaswc-product-actions {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 16px;
+		padding-top: 16px;
+		border-top: 1px solid $bpaswc-admin-border;
+
+		.bpaswc-save-swatches-btn.is-busy {
+			opacity: 0.7;
+		}
+	}
+
+	.bpaswc-save-swatches-status {
+		font-size: 13px;
+		font-weight: 600;
+
+		&.is-success {
+			color: #1a7f37;
+		}
+
+		&.is-error {
+			color: #b32d2e;
+		}
+	}
+
 	.bpaswc-attr-card {
 		margin: 0 0 18px;
 		border: 1px solid $bpaswc-admin-border;
@@ -559,7 +585,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 	.bpaswc-attr-card__controls {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 20px;
+		gap: 24px;
 		padding: 14px 16px;
 		border-bottom: 1px solid $bpaswc-admin-border;
 
@@ -576,6 +602,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 				font-weight: 600;
 				color: $bpaswc-admin-muted;
 				white-space: nowrap;
+				width: fit-content;
 			}
 
 			select {
@@ -595,6 +622,16 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			.bpaswc-unit {
 				color: $bpaswc-admin-muted;
 				font-size: 12px;
+			}
+		}
+
+		.bpaswc-attr-card__control--checkbox {
+			input[type='checkbox'] {
+				margin: 0;
+			}
+
+			label {
+				white-space: normal;
 			}
 		}
 	}

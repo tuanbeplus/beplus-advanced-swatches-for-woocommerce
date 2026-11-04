@@ -66,6 +66,10 @@
 		opacity: $bpaswc-md-state-focus;
 	}
 
+	&:focus {
+		outline: none;
+	}
+
 	&:active &__state {
 		opacity: $bpaswc-md-state-pressed;
 	}

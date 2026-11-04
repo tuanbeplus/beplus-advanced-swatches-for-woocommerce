@@ -22,6 +22,7 @@ use BeplusAdvancedSwatchesForWoocommerce\Admin\ProductEditor;
 use BeplusAdvancedSwatchesForWoocommerce\Styling\StylingModule;
 use BeplusAdvancedSwatchesForWoocommerce\REST\SwatchController;
 use BeplusAdvancedSwatchesForWoocommerce\REST\SettingsController;
+use BeplusAdvancedSwatchesForWoocommerce\REST\ProductSwatchController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -180,6 +181,9 @@ class Plugin {
 
 		$settings_controller = new SettingsController();
 		$settings_controller->register_routes();
+
+		$product_swatch_controller = new ProductSwatchController();
+		$product_swatch_controller->register_routes();
 	}
 
 	/**

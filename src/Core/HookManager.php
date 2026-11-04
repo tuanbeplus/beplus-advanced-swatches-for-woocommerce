@@ -22,14 +22,15 @@ final class HookManager {
 	public const SWATCH_TYPES          = 'beplus_advanced_swatches.swatch_types';
 
 	// Render filters.
-	public const FILTER_SWATCH_HTML    = 'beplus_advanced_swatches.swatch_html';
-	public const FILTER_SWATCH_WRAPPER = 'beplus_advanced_swatches.swatch_wrapper';
-	public const FILTER_SWATCH_GROUP   = 'beplus_advanced_swatches.swatch_group';
-	public const FILTER_TOOLTIP_HTML   = 'beplus_advanced_swatches.tooltip_html';
-	public const FILTER_SWATCH_CLASSES = 'beplus_advanced_swatches.swatch_classes';
-	public const FILTER_LOOP_POSITION  = 'beplus_advanced_swatches.loop_position';
-	public const FILTER_SWATCH_DATA    = 'beplus_advanced_swatches.swatch_data';
-	public const FILTER_SWATCH_IMAGE   = 'beplus_advanced_swatches.swatch_image';
+	public const FILTER_SWATCH_HTML       = 'beplus_advanced_swatches.swatch_html';
+	public const FILTER_SWATCH_WRAPPER    = 'beplus_advanced_swatches.swatch_wrapper';
+	public const FILTER_SWATCH_GROUP      = 'beplus_advanced_swatches.swatch_group';
+	public const FILTER_TOOLTIP_HTML      = 'beplus_advanced_swatches.tooltip_html';
+	public const FILTER_SWATCH_CLASSES    = 'beplus_advanced_swatches.swatch_classes';
+	public const FILTER_LOOP_POSITION     = 'beplus_advanced_swatches.loop_position';
+	public const FILTER_SWATCH_DATA       = 'beplus_advanced_swatches.swatch_data';
+	public const FILTER_SWATCH_IMAGE      = 'beplus_advanced_swatches.swatch_image';
+	public const FILTER_ATTR_LOOP_VISIBLE = 'beplus_advanced_swatches.attribute_loop_visible';
 
 	// Action hooks.
 	public const ACTION_BEFORE_SWATCHES     = 'beplus_advanced_swatches.before_swatches';

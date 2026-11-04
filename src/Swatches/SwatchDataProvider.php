@@ -105,6 +105,12 @@ class SwatchDataProvider extends AbstractModule {
 		$variation_index = $this->build_variation_index( $product );
 
 		foreach ( $attributes as $attribute_name => $data ) {
+			// Per-attribute loop visibility: a product-level override wins, then
+			// the WooCommerce attribute (taxonomy) setting, then default (visible).
+			if ( 'loop' === $context && ! $this->is_loop_visible( $attribute_name, (string) ( $data['taxonomy'] ?? '' ), $product_config ) ) {
+				continue;
+			}
+
 			$group = $this->build_group( $product, $attribute_name, $data, $settings, $product_config, $context, $variation_index );
 			if ( $group ) {
 				$groups[] = $group;
@@ -142,6 +148,38 @@ class SwatchDataProvider extends AbstractModule {
 	public function get_product_config( int $product_id ): array {
 		$config = get_post_meta( $product_id, ProductEditor::META_CONFIG, true );
 		return is_array( $config ) ? $config : array();
+	}
+
+	/**
+	 * Whether an attribute should render in the product loop.
+	 *
+	 * Resolution order: per-product override → attribute (taxonomy) setting →
+	 * default (visible). Product overrides are stored by `ProductEditor` under
+	 * the `loop` key ('yes'/'no').
+	 *
+	 * @param string               $attribute_name Attribute key (e.g. pa_color or attribute_pa_color).
+	 * @param string               $taxonomy       Taxonomy name, or '' for custom attributes.
+	 * @param array<string, mixed> $product_config Per-product config.
+	 * @return bool
+	 */
+	private function is_loop_visible( string $attribute_name, string $taxonomy, array $product_config ): bool {
+		$attr_key = sanitize_title( $attribute_name );
+		$buckets  = array();
+
+		if ( isset( $product_config['attributes'][ $attribute_name ] ) && is_array( $product_config['attributes'][ $attribute_name ] ) ) {
+			$buckets[] = $product_config['attributes'][ $attribute_name ];
+		}
+		if ( isset( $product_config['attributes'][ $attr_key ] ) && is_array( $product_config['attributes'][ $attr_key ] ) ) {
+			$buckets[] = $product_config['attributes'][ $attr_key ];
+		}
+
+		foreach ( $buckets as $bucket ) {
+			if ( isset( $bucket['loop'] ) ) {
+				return 'no' !== $bucket['loop'];
+			}
+		}
+
+		return AttributeConfig::is_loop_visible_for_taxonomy( $taxonomy );
 	}
 
 	/**

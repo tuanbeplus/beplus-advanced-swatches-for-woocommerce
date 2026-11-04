@@ -29,7 +29,7 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 * **Tooltips** — optional hover/focus tooltips with custom background and text colors
 * **Out-of-stock styling** — visually mark unavailable variations (dimmed, blurred, or crossed out)
 * **Auto-select first available** — optionally preselect the first in-stock variation
-* **Variation image preview** — swap the loop thumbnail when hovering a swatch with a variation image
+* **Variation image preview** — swap the loop thumbnail when clicking a swatch with a variation image
 * **Clear selection link** — let shoppers reset a chosen attribute
 * **Gutenberg block** — a "Product Swatches" block for use in any block template
 * **Template override system** — copy templates into your theme to customize markup

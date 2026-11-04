@@ -251,6 +251,43 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Reconcile swatch highlights with WooCommerce's native selects.
+	 *
+	 * WooCommerce emits `reset_data` on every *partial* attribute change
+	 * (see its `onFindVariation`), not only on a genuine reset. Blindly
+	 * clearing every swatch therefore wiped earlier auto-selections and left
+	 * only the last group highlighted. Deriving the state from the native
+	 * selects keeps them in sync, while a real reset (all values "") still
+	 * clears everything.
+	 *
+	 * @param {jQuery} $groups Swatch group(s) to reconcile.
+	 */
+	function syncSelection( $groups ) {
+		$groups.each( function () {
+			const $group = $( this );
+			const attribute = $group.data( 'attribute' );
+			if ( ! attribute ) {
+				return;
+			}
+
+			const $select = findNativeSelect( $group, String( attribute ) );
+			const value = $select.length ? String( $select.val() || '' ) : '';
+
+			$group.find( '.bpaswc-swatch-item' ).each( function () {
+				const $swatch = $( this );
+				const isSelected =
+					'' !== value &&
+					! $swatch.hasClass( 'bpaswc-swatch-item--disabled' ) &&
+					String( $swatch.data( 'value' ) ) === value;
+
+				$swatch
+					.toggleClass( 'bpaswc-swatch-item--selected', isSelected )
+					.attr( 'aria-pressed', isSelected ? 'true' : 'false' );
+			} );
+		} );
+	}
+
+	/**
 	 * Push a value into WooCommerce's native select and notify it.
 	 *
 	 * @param {jQuery} $group    Swatch group.
@@ -303,13 +340,14 @@ const $ = require( 'jquery' );
 			);
 
 			// Keep swatch state in sync when WooCommerce resets the form.
+			// WooCommerce also fires this for partial selections, so reconcile
+			// against the native selects rather than wiping every swatch.
 			$( document ).on( 'reset_data', '.variations_form', function () {
 				const $form = $( this );
-				$form.find( '.bpaswc-swatch-item' )
-					.removeClass( 'bpaswc-swatch-item--selected' )
-					.attr( 'aria-pressed', 'false' );
+				const $groups = $form.find( '.bpaswc-swatch-group' );
 
-				syncAvailability( $form.find( '.bpaswc-swatch-group' ) );
+				syncAvailability( $groups );
+				syncSelection( $groups );
 				updateResetVisibility( $form );
 			} );
 
@@ -384,6 +422,11 @@ const $ = require( 'jquery' );
 					syncNativeSelect( $group, String( $group.data( 'attribute' ) ), String( $first.data( 'value' ) ) );
 				}
 			} );
+
+			// WooCommerce fires `reset_data` for each intermediate partial
+			// selection. Re-apply highlights from the native selects so every
+			// group (not just the last) shows its selected item.
+			syncSelection( $( '.bpaswc-swatch-group' ) );
 		},
 	};
 
@@ -393,69 +436,50 @@ const $ = require( 'jquery' );
 				return;
 			}
 
-			$( document ).on( 'mouseenter.bpaswc focusin.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item', this.onHover.bind( this ) );
-			$( document ).on( 'mouseleave.bpaswc focusout.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item', this.onLeave.bind( this ) );
 			$( document ).on( 'click.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)', this.onClick.bind( this ) );
+			$( document ).on( 'keydown.bpaswc', '.bpaswc-loop-swatches .bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)', this.onKeydown.bind( this ) );
 		},
 
 		onClick: function ( e ) {
 			e.preventDefault();
 
 			const $swatch = $( e.currentTarget );
-			const $wrapper = $swatch.closest( '.bpaswc-loop-swatches' );
-			let url = $wrapper.data( 'product-url' );
 
-			if ( ! url ) {
-				return;
-			}
+			ensureStateLayer( $swatch );
+			ripple( $swatch, e );
+			selectSwatch( $swatch );
 
-			// Preselect the matching variation on the product page.
-			const $group = $swatch.closest( '.bpaswc-swatch-group' );
-			const attribute = $group.data( 'attribute' );
-			const value = $swatch.data( 'value' );
-
-			if ( attribute && value ) {
-				url += ( url.indexOf( '?' ) === -1 ? '?' : '&' ) +
-					encodeURIComponent( String( attribute ) ) + '=' + encodeURIComponent( String( value ) );
-			}
-
-			window.location.href = url;
-		},
-
-		onHover: function ( e ) {
-			if ( ! data.loopImageSwap ) {
-				return;
-			}
-
-			const $swatch = $( e.currentTarget );
-			const image = $swatch.data( 'image' );
-			if ( ! image ) {
-				return;
-			}
-
-			const $item = $swatch.closest( '.bpaswc-loop-swatches' ).closest( 'li.product, .product' );
-			const $img = $item.find( '.woocommerce-loop-product__link img, img.attachment-woocommerce_thumbnail' ).first();
-
-			if ( $img.length ) {
-				if ( ! $img.data( 'bpaswcOriginal' ) ) {
-					$img.data( 'bpaswcOriginal', $img.attr( 'src' ) );
+			// Loop swatches select a variation preview in place. They must not
+			// navigate to the single-product page: shoppers can still use the
+			// product card/link normally after choosing their preferred preview.
+			// Image swapping is opt-in via the "Swap Image on Click" setting.
+			if ( data.loopImageSwap ) {
+				const image = $swatch.data( 'image' );
+				if ( image ) {
+					this.swapImage( $swatch, String( image ) );
 				}
-				$img.attr( 'src', image );
 			}
 		},
 
-		onLeave: function ( e ) {
-			if ( ! data.loopImageSwap ) {
-				return;
+		onKeydown: function ( e ) {
+			if ( e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32 ) {
+				e.preventDefault();
+				$( e.currentTarget ).trigger( 'click' );
 			}
+		},
 
-			const $swatch = $( e.currentTarget );
+		swapImage: function ( $swatch, image ) {
 			const $item = $swatch.closest( '.bpaswc-loop-swatches' ).closest( 'li.product, .product' );
 			const $img = $item.find( '.woocommerce-loop-product__link img, img.attachment-woocommerce_thumbnail' ).first();
 
-			if ( $img.length && $img.data( 'bpaswcOriginal' ) ) {
-				$img.attr( 'src', $img.data( 'bpaswcOriginal' ) );
+			if ( ! $img.length ) {
+				return;
 			}
+
+			// The variation payload provides one thumbnail URL. Remove responsive
+			// candidates so the browser does not replace that chosen image with the
+			// original product image from its existing srcset.
+			$img.attr( 'src', image ).removeAttr( 'srcset sizes' );
 		},
 	};
 

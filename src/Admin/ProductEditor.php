@@ -54,9 +54,32 @@ class ProductEditor extends AbstractModule {
 		global $post;
 
 		$product_id = $post ? absint( $post->ID ) : 0;
-		$product    = $product_id ? wc_get_product( $product_id ) : null;
-		$config     = $this->get_product_config( $product_id );
-		$settings   = beplus_advanced_swatches_for_woocommerce_get_settings();
+
+		wp_nonce_field( 'bpaswc_save_product_meta', 'bpaswc_product_meta_nonce' );
+		?>
+		<div id="bpaswc_swatches_panel" class="panel woocommerce_options_panel bpaswc-product-panel">
+			<?php
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup is escaped within the template.
+			echo $this->get_panel_html( $product_id );
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Build the inner markup for the Swatches panel.
+	 *
+	 * Shared by the initial product-page render and the AJAX refresh that runs
+	 * after WooCommerce saves the Attributes tab, so the swatch option list
+	 * stays in sync with the product's current attributes.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return string Panel inner HTML.
+	 */
+	public function get_panel_html( int $product_id ): string {
+		$product  = $product_id ? wc_get_product( $product_id ) : null;
+		$config   = $this->get_product_config( $product_id );
+		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
 
 		// Retrieve all variation attributes configured on this product.
 		$variation_attributes = array();
@@ -71,9 +94,8 @@ class ProductEditor extends AbstractModule {
 			}
 		}
 
-		wp_nonce_field( 'bpaswc_save_product_meta', 'bpaswc_product_meta_nonce' );
+		ob_start();
 		?>
-		<div id="bpaswc_swatches_panel" class="panel woocommerce_options_panel bpaswc-product-panel">
 			<?php if ( empty( $variation_attributes ) ) : ?>
 				<div class="bpaswc-product-notice bpaswc-product-notice--info">
 					<div class="bpaswc-product-notice__icon">
@@ -110,6 +132,16 @@ class ProductEditor extends AbstractModule {
 						$current_type  = $saved_attr['type'] ?? 'default';
 						$current_shape = $saved_attr['shape'] ?? 'default';
 						$current_size  = absint( $saved_attr['size'] ?? 0 );
+
+						// Loop visibility: product override wins, otherwise inherit
+						// the attribute (taxonomy) setting, defaulting to visible.
+						if ( array_key_exists( 'loop', $saved_attr ) ) {
+							$loop_visible = ( 'no' !== $saved_attr['loop'] );
+						} elseif ( $attr_obj->is_taxonomy() ) {
+							$loop_visible = AttributeConfig::is_loop_visible_for_taxonomy( $attr_name );
+						} else {
+							$loop_visible = true;
+						}
 
 						// Resolve the effective swatch type so the correct column shows on load.
 						$effective_type = $current_type;
@@ -177,6 +209,10 @@ class ProductEditor extends AbstractModule {
 									<input type="number" id="bpaswc-attr-size-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][size]" value="<?php echo esc_attr( $current_size ? (string) $current_size : '' ); ?>" min="12" max="120" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
 									<span class="bpaswc-unit">px</span>
 								</div>
+								<div class="bpaswc-attr-card__control bpaswc-attr-card__control--checkbox">
+									<input type="checkbox" id="bpaswc-attr-loop-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][loop]" value="1" <?php checked( $loop_visible ); ?>>
+									<label for="bpaswc-attr-loop-<?php echo esc_attr( $attr_key ); ?>"><?php echo esc_html__( 'Display in the Products Archive / Loop', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+								</div>
 							</div>
 
 							<?php if ( ! empty( $options ) ) : ?>
@@ -231,6 +267,13 @@ class ProductEditor extends AbstractModule {
 							<?php endif; ?>
 						</div>
 					<?php endforeach; ?>
+
+					<div class="bpaswc-product-actions">
+						<button type="button" class="button button-primary bpaswc-save-swatches-btn">
+							<?php echo esc_html__( 'Save Swatches', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+						</button>
+						<span class="bpaswc-save-swatches-status" role="status" aria-live="polite"></span>
+					</div>
 				</div>
 			<?php endif; ?>
 
@@ -249,8 +292,8 @@ class ProductEditor extends AbstractModule {
 					<p class="description"><?php echo esc_html__( 'Set a swatch image for every option to keep swatches consistent, even before variations are generated.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 				</div>
 			</div>
-		</div>
 		<?php
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -268,12 +311,30 @@ class ProductEditor extends AbstractModule {
 			return;
 		}
 
+		$raw_attrs = array();
+		if ( isset( $_POST['bpaswc_product_attrs'] ) && is_array( $_POST['bpaswc_product_attrs'] ) ) {
+			$raw_attrs = wp_unslash( $_POST['bpaswc_product_attrs'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		}
+
+		$this->persist_swatch_config( $product_id, (array) $raw_attrs );
+	}
+
+	/**
+	 * Validate and persist the product swatch configuration.
+	 *
+	 * Shared by the product meta-box save routine and the REST endpoint that
+	 * powers the Swatches tab's AJAX save, so both stay in sync.
+	 *
+	 * @param int                  $product_id Product ID.
+	 * @param array<string, mixed> $raw_attrs  Raw `bpaswc_product_attrs` payload (already unslashed).
+	 * @return array<string, mixed> Saved config array (empty when the config was cleared).
+	 */
+	public function persist_swatch_config( int $product_id, array $raw_attrs ): array {
 		$valid_types  = array( 'default', 'color', 'image', 'button', 'select' );
 		$valid_shapes = array( 'default', 'round', 'square', 'rounded' );
 
 		$attributes_data = array();
-		if ( isset( $_POST['bpaswc_product_attrs'] ) && is_array( $_POST['bpaswc_product_attrs'] ) ) {
-			$raw_attrs = wp_unslash( $_POST['bpaswc_product_attrs'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! empty( $raw_attrs ) ) {
 			foreach ( $raw_attrs as $attr_name => $attr_payload ) {
 				if ( ! is_array( $attr_payload ) ) {
 					continue;
@@ -295,6 +356,9 @@ class ProductEditor extends AbstractModule {
 				if ( $attr_size < 12 || $attr_size > 120 ) {
 					$attr_size = 0;
 				}
+
+				// Per-product loop visibility for this attribute (checked = yes).
+				$attr_loop = isset( $attr_payload['loop'] ) ? 'yes' : 'no';
 
 				$terms_data = array();
 				if ( ! empty( $attr_payload['terms'] ) && is_array( $attr_payload['terms'] ) ) {
@@ -321,6 +385,7 @@ class ProductEditor extends AbstractModule {
 					'type'  => $attr_type,
 					'shape' => $attr_shape,
 					'size'  => $attr_size,
+					'loop'  => $attr_loop,
 					'terms' => $terms_data,
 				);
 			}
@@ -329,7 +394,7 @@ class ProductEditor extends AbstractModule {
 		// Nothing meaningful to store — clear any previous config.
 		if ( empty( $attributes_data ) ) {
 			delete_post_meta( $product_id, self::META_CONFIG );
-			return;
+			return array();
 		}
 
 		$config = array(
@@ -341,6 +406,8 @@ class ProductEditor extends AbstractModule {
 		);
 
 		update_post_meta( $product_id, self::META_CONFIG, $config );
+
+		return $config;
 	}
 
 	/**

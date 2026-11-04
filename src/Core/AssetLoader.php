@@ -191,10 +191,13 @@ class AssetLoader extends AbstractModule {
 				'restUrl' => esc_url_raw( rest_url( 'beplus-advanced-swatches-for-woocommerce/v1/' ) ),
 				'nonce'   => wp_create_nonce( 'wp_rest' ),
 				'i18n'    => array(
-					'saved'       => __( 'Settings saved.', 'beplus-advanced-swatches-for-woocommerce' ),
-					'error'       => __( 'Something went wrong.', 'beplus-advanced-swatches-for-woocommerce' ),
-					'chooseImage' => __( 'Choose Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ),
-					'useImage'    => __( 'Use this image', 'beplus-advanced-swatches-for-woocommerce' ),
+					'saved'         => __( 'Settings saved.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'error'         => __( 'Something went wrong.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'chooseImage'   => __( 'Choose Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ),
+					'useImage'      => __( 'Use this image', 'beplus-advanced-swatches-for-woocommerce' ),
+					'saving'        => __( 'Saving…', 'beplus-advanced-swatches-for-woocommerce' ),
+					'swatchesSaved' => __( 'Swatches saved.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'invalidProduct' => __( 'Save the product once before syncing swatches.', 'beplus-advanced-swatches-for-woocommerce' ),
 				),
 			)
 		);
