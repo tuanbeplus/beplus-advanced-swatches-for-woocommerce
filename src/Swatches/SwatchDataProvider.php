@@ -496,7 +496,7 @@ class SwatchDataProvider extends AbstractModule {
 	}
 
 	/**
-	 * Resolve the swatch type for an attribute, honouring per-attribute and per-product overrides.
+	 * Resolve the swatch type for an attribute, honouring per-attribute overrides.
 	 *
 	 * @param string               $attribute_name Attribute name.
 	 * @param string               $taxonomy       Taxonomy name (or empty if custom attribute).
@@ -515,17 +515,12 @@ class SwatchDataProvider extends AbstractModule {
 			return (string) $per_attr_type;
 		}
 
-		// 2. Product-wide override.
-		if ( ! empty( $product_config['override'] ) && ! empty( $product_config['type'] ) && 'default' !== $product_config['type'] ) {
-			return (string) $product_config['type'];
-		}
-
-		// 3. Global taxonomy setting.
+		// 2. Global taxonomy setting.
 		if ( '' !== $taxonomy ) {
 			return AttributeConfig::get_swatch_type_for_taxonomy( $taxonomy );
 		}
 
-		// 4. Global fallback setting.
+		// 3. Global fallback setting.
 		$type = (string) ( $settings['swatch_default_type'] ?? 'select' );
 		return in_array( $type, array( 'select', 'color', 'image', 'button' ), true ) ? $type : 'select';
 	}
@@ -550,7 +545,7 @@ class SwatchDataProvider extends AbstractModule {
 	}
 
 	/**
-	 * Resolve the swatch shape, honouring per-attribute and per-product overrides.
+	 * Resolve the swatch shape, honouring per-attribute overrides.
 	 *
 	 * @param string               $attribute_name Attribute name.
 	 * @param string               $taxonomy       Taxonomy name.
@@ -568,12 +563,7 @@ class SwatchDataProvider extends AbstractModule {
 			return (string) $per_attr_shape;
 		}
 
-		// 2. Product-wide override.
-		if ( ! empty( $product_config['override'] ) && ! empty( $product_config['shape'] ) && 'default' !== $product_config['shape'] ) {
-			return (string) $product_config['shape'];
-		}
-
-		// 3. Global taxonomy setting.
+		// 2. Global taxonomy setting.
 		if ( '' !== $taxonomy ) {
 			return AttributeConfig::get_swatch_shape_for_taxonomy( $taxonomy );
 		}

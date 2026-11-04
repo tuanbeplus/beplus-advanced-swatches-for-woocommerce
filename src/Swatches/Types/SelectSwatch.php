@@ -48,8 +48,17 @@ class SelectSwatch extends AbstractSwatchType {
 	public function render( array $term_data, array $settings, bool $is_selected, bool $is_disabled, string $attribute = '' ): string {
 		$terms = isset( $term_data['terms'] ) && is_array( $term_data['terms'] ) ? $term_data['terms'] : array();
 
+		// Mirror WooCommerce's canonical variation field name
+		// ("attribute_" . sanitize_title( $attribute )), so the enhanced
+		// dropdown is a valid, syncable form control. The frontend JS syncs it
+		// into the native <select> when one exists (single-product/shortcode
+		// contexts); in a pure block context it stays a display-only control.
+		$attr_clean = 0 === strpos( $attribute, 'attribute_' ) ? substr( $attribute, 10 ) : $attribute;
+		$field_name = 'attribute_' . sanitize_title( $attr_clean );
+
 		$html  = sprintf(
-			'<select class="bpaswc-select" data-attribute="%s" aria-label="%s">',
+			'<select class="bpaswc-select" name="%s" data-attribute="%s" aria-label="%s">',
+			esc_attr( $field_name ),
 			esc_attr( $attribute ),
 			esc_attr__( 'Choose an option', 'beplus-advanced-swatches-for-woocommerce' )
 		);
@@ -60,8 +69,9 @@ class SelectSwatch extends AbstractSwatchType {
 
 		foreach ( $terms as $term ) {
 			$html .= sprintf(
-				'<option value="%s"%s>%s</option>',
+				'<option value="%s"%s%s>%s</option>',
 				esc_attr( $term['slug'] ?? '' ),
+				! empty( $term['selected'] ) ? ' selected="selected"' : '',
 				! empty( $term['disabled'] ) ? ' disabled="disabled"' : '',
 				esc_html( $term['name'] ?? '' )
 			);

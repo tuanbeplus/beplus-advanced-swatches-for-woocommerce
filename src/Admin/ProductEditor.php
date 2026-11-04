@@ -397,11 +397,11 @@ class ProductEditor extends AbstractModule {
 			return array();
 		}
 
+		// Only per-attribute configuration is persisted. The former top-level
+		// product-wide override keys (`override`/`type`/`shape`/`tooltip`) were
+		// never writable from the UI and never read, so they are no longer
+		// stored (see SwatchDataProvider::resolve_type()/resolve_shape()).
 		$config = array(
-			'override'   => true,
-			'type'       => 'default',
-			'shape'      => 'default',
-			'tooltip'    => false,
 			'attributes' => $attributes_data,
 		);
 

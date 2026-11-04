@@ -16,6 +16,20 @@ const $ = require( 'jquery' );
 	const data = window.bpaswcData || {};
 
 	/**
+	 * Whether an element belongs to a display-only swatch instance.
+	 *
+	 * The Product Swatches block and the [beplus_product_swatches] shortcode
+	 * render a static preview with no WooCommerce variations form, so their
+	 * swatches must not behave like selectable controls.
+	 *
+	 * @param {jQuery} $el Element to test.
+	 * @return {boolean}
+	 */
+	function isDisplayOnly( $el ) {
+		return $el.closest( '[data-bpaswc-display-only]' ).length > 0;
+	}
+
+	/**
 	 * Ensure a swatch has its MD3 state-layer overlay element.
 	 *
 	 * Server-rendered swatches already include the layer; this covers markup
@@ -41,11 +55,13 @@ const $ = require( 'jquery' );
 		const $form = $group.closest( '.variations_form' );
 
 		// 1. Exact name match (WooCommerce's canonical form: attribute_pa_color).
-		let $select = $form.find( 'select[name="' + name + '"]' );
+		//    Exclude the plugin's own enhanced <select> so it is never mistaken
+		//    for the native control.
+		let $select = $form.find( 'select[name="' + name + '"]:not(.bpaswc-select)' );
 
 		// 2. Fallback: WooCommerce exposes the attribute via a data attribute too.
 		if ( ! $select.length ) {
-			$select = $form.find( 'select[data-attribute_name="' + name + '"]' );
+			$select = $form.find( 'select[data-attribute_name="' + name + '"]:not(.bpaswc-select)' );
 		}
 
 		// 3. Case-insensitive name match. The swatch's data-attribute may be a
@@ -54,7 +70,7 @@ const $ = require( 'jquery' );
 		//    working even when the server did not normalise the value.
 		if ( ! $select.length ) {
 			const wanted = name.toLowerCase();
-			$form.find( 'select' ).each( function () {
+			$form.find( 'select:not(.bpaswc-select)' ).each( function () {
 				const candidate = (
 					$( this ).attr( 'name' ) ||
 					$( this ).attr( 'data-attribute_name' ) ||
@@ -115,7 +131,7 @@ const $ = require( 'jquery' );
 		}
 
 		let hasVisibleNative = false;
-		$form.find( 'select[name^="attribute_"]' ).each( function () {
+		$form.find( 'select[name^="attribute_"]:not(.bpaswc-select)' ).each( function () {
 			const $select = $( this );
 			if ( ! $select.hasClass( 'bpaswc-select--hidden' ) && $select.css( 'display' ) !== 'none' ) {
 				hasVisibleNative = true;
@@ -162,6 +178,15 @@ const $ = require( 'jquery' );
 				if ( '' !== value ) {
 					availability[ value ] = ! $( this ).prop( 'disabled' );
 				}
+			} );
+
+			// Mirror availability onto an enhanced <select> (select swatch type).
+			$group.find( '.bpaswc-select option' ).each( function () {
+				const value = String( $( this ).val() );
+				if ( '' === value || ! Object.prototype.hasOwnProperty.call( availability, value ) ) {
+					return;
+				}
+				$( this ).prop( 'disabled', ! availability[ value ] );
 			} );
 
 			$group.find( '.bpaswc-swatch-item' ).each( function () {
@@ -273,6 +298,14 @@ const $ = require( 'jquery' );
 			const $select = findNativeSelect( $group, String( attribute ) );
 			const value = $select.length ? String( $select.val() || '' ) : '';
 
+			// Keep any enhanced <select> (the "select" swatch type rendered in
+			// block/shortcode contexts) aligned with the native selection.
+			$group.find( '.bpaswc-select' ).each( function () {
+				if ( String( $( this ).val() || '' ) !== value ) {
+					$( this ).val( value );
+				}
+			} );
+
 			$group.find( '.bpaswc-swatch-item' ).each( function () {
 				const $swatch = $( this );
 				const isSelected =
@@ -319,6 +352,20 @@ const $ = require( 'jquery' );
 
 			$( document ).on( 'click.bpaswc', '.bpaswc-swatch-clear', this.onClear.bind( this ) );
 
+			// Enhanced <select> ("select" swatch type) — drive WooCommerce's
+			// native dropdown so choosing an option still updates the form.
+			$( document ).on( 'change.bpaswc', '.bpaswc-select', this.onSelectChange.bind( this ) );
+
+			// Display-only instances (block/shortcode preview) are informative
+			// only — strip interactive semantics so a click never pretends to
+			// select a variation.
+			$( '[data-bpaswc-display-only] .bpaswc-swatch-item' ).each( function () {
+				$( this )
+					.removeAttr( 'role' )
+					.removeAttr( 'aria-pressed' )
+					.attr( 'tabindex', '-1' );
+			} );
+
 			// Hide native WooCommerce controls for every rendered swatch group.
 			this.hideNativeElements();
 
@@ -335,6 +382,10 @@ const $ = require( 'jquery' );
 					} );
 
 					syncAvailability( $groups );
+
+					// Reflect WooCommerce's (possibly default-preselected)
+					// values — including onto any enhanced .bpaswc-select.
+					syncSelection( $groups );
 					updateResetVisibility( $form );
 				}
 			);
@@ -368,6 +419,9 @@ const $ = require( 'jquery' );
 		},
 
 		onKeydown: function ( e ) {
+			if ( isDisplayOnly( $( e.currentTarget ) ) ) {
+				return;
+			}
 			if ( e.key === 'Enter' || e.key === ' ' || e.keyCode === 13 || e.keyCode === 32 ) {
 				e.preventDefault();
 				$( e.currentTarget ).trigger( 'click' );
@@ -378,6 +432,12 @@ const $ = require( 'jquery' );
 			e.preventDefault();
 
 			const $swatch = $( e.currentTarget );
+
+			// Static previews must not select a variation.
+			if ( isDisplayOnly( $swatch ) ) {
+				return;
+			}
+
 			const $group = $swatch.closest( '.bpaswc-swatch-group' );
 			const attribute = $group.data( 'attribute' );
 			const value = $swatch.data( 'value' );
@@ -404,9 +464,34 @@ const $ = require( 'jquery' );
 			syncNativeSelect( $group, String( attribute ), '' );
 		},
 
+		onSelectChange: function ( e ) {
+			const $select = $( e.currentTarget );
+
+			// A display-only preview holds no state.
+			if ( isDisplayOnly( $select ) ) {
+				return;
+			}
+
+			const $group = $select.closest( '.bpaswc-swatch-group' );
+			const attribute = $group.data( 'attribute' ) || $select.data( 'attribute' );
+
+			if ( ! attribute ) {
+				return;
+			}
+
+			// No native select exists in a pure block context; syncNativeSelect
+			// then only emits the selection event, keeping the change harmless.
+			syncNativeSelect( $group, String( attribute ), String( $select.val() || '' ) );
+		},
+
 		autoSelectFirst: function () {
 			$( '.bpaswc-swatch-group' ).each( function () {
 				const $group = $( this );
+
+				// Display-only previews never show a preselected state.
+				if ( isDisplayOnly( $group ) ) {
+					return;
+				}
 
 				// Re-read WooCommerce's option states after the previous group's
 				// selection; otherwise a now-unavailable first option could be

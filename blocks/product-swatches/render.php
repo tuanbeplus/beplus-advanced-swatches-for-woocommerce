@@ -41,6 +41,9 @@ $html = $renderer->render_swatches(
 	array(
 		'show_attribute_label' => ! empty( $attributes['showLabel'] ),
 		'tooltip_enabled'      => ! empty( $attributes['showTooltip'] ),
+		// The block has no WooCommerce variations form, so it renders a
+		// static, display-only preview (see SwatchRenderer::render_swatches()).
+		'display_only'         => true,
 	)
 );
 

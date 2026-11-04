@@ -55,3 +55,30 @@ This document records implementation decisions that future maintainers should pr
 **Why:** Catalog swatches are expected to preview a chosen variation without interrupting browsing. The normal product-card link remains available for opening the product.
 
 **Consequence:** The available per-option variation image is used as the preview. On a product with multiple attribute groups, this is an option-level preview—not a complete variation-resolution engine. The thumbnail swap is gated by the **Swap Image on Click** setting (`loop_image_swap`); when it is off, clicks still select the swatch but do not change the image. Hover-based image swapping was removed.
+
+## D-007 — The "Select" swatch type mirrors WooCommerce's native control
+
+**Status:** Active  
+**Decision:** The `select` swatch type renders a real form control using WooCommerce's canonical field name (`attribute_<sanitize_title(attribute)>`) with `selected`/`disabled` option state, and the front end two-way syncs it with the native `<select>` (change handler plus disabled mirroring). The plugin's own `.bpaswc-select` is always excluded from native-select lookups.
+
+**Why:** Before this, the enhanced dropdown had no `name` and no JS, while `hideNativeElements()` hid the real WooCommerce `<select>` for every group — leaving the control dead in shortcode/block contexts.
+
+**Consequence:** Any code that resolves the native select (e.g. `findNativeSelect`, `updateResetVisibility`) must keep excluding `.bpaswc-select`, since it now shares the `attribute_*` name prefix and would otherwise be matched as WooCommerce's own control. In a pure block context there is no `.variations_form`, so the control only emits `bpaswc:swatch_selected` and does not resolve a variation.
+
+## D-008 — Block and shortcode embeds are display-only
+
+**Status:** Active  
+**Decision:** The "Product Swatches" block and the `[beplus_product_swatches]` shortcode render a static, display-only preview of swatches. They carry `data-bpaswc-display-only="1"` / `.bpaswc-swatches--display-only`, and their swatch items are non-interactive (no selection, no clear link, no pointer events).
+
+**Why:** An arbitrary post or block template has no WooCommerce variations form, so those swatches can never resolve a variation. Implying otherwise (clickable swatches that change nothing) misleads shoppers.
+
+**Consequence:** `SwatchRenderer::render_swatches()` accepts a `display_only` override; the front end (`isDisplayOnly()`) and CSS enforce the inert behaviour. Do not add variation-selection logic to the block/shortcode without also providing a real variations form. Variation selection belongs on the product page.
+
+## D-009 — `loop_lazy_load` is loop-scoped
+
+**Status:** Active  
+**Decision:** The "lazy load" setting only applies to product-loop imagery. `SwatchRenderer::render_group()` forces `loop_lazy_load` off for any non-loop context.
+
+**Why:** The label promises loop-only behaviour, and lazy-loading the main single-product swatch image delays the primary view.
+
+**Consequence:** `ImageSwatch` may keep reading `$settings['loop_lazy_load']`, but callers must not enable it for single-product rendering.

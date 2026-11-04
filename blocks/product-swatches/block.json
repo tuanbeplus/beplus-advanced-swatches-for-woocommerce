@@ -4,7 +4,7 @@
 	"title": "Product Swatches",
 	"category": "beplus-advanced-swatches-for-woocommerce",
 	"icon": "grid-view",
-	"description": "Display variation swatches for a WooCommerce product.",
+	"description": "Display a static, display-only preview of a WooCommerce product's variation swatches.",
 	"keywords": [ "swatches", "woocommerce", "variations", "color" ],
 	"textdomain": "beplus-advanced-swatches-for-woocommerce",
 	"attributes": {

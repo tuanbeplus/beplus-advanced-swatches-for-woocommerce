@@ -169,9 +169,11 @@ function beplus_advanced_swatches_for_woocommerce_get_template( string $template
 	foreach ( $paths as $path ) {
 		$file = trailingslashit( $path ) . $template_name;
 		if ( file_exists( $file ) ) {
-			// Extract arguments for template scope.
+			// Extract arguments for template scope. EXTR_SKIP prevents template
+			// arguments from overwriting this function's own locals
+			// ($template_name, $args, $paths, $path, $file).
 			if ( ! empty( $args ) ) {
-				extract( $args ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
+				extract( $args, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract
 			}
 			include $file;
 			return;

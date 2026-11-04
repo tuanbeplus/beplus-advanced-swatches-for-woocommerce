@@ -65,7 +65,7 @@
 					key: 'placeholder',
 					icon: 'grid-view',
 					label: __( 'Product Swatches', 'beplus-advanced-swatches-for-woocommerce' ),
-					instructions: __( 'Swatches render on the frontend for the selected variable product.', 'beplus-advanced-swatches-for-woocommerce' )
+					instructions: __( 'Swatches render on the frontend as a display-only preview. Variation selection happens on the product page.', 'beplus-advanced-swatches-for-woocommerce' )
 				},
 				el( TextControl, {
 					label: __( 'Product ID', 'beplus-advanced-swatches-for-woocommerce' ),

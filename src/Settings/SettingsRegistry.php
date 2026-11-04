@@ -191,10 +191,11 @@ class SettingsRegistry extends AbstractModule {
 		$radius = absint( $input['swatch_border_radius'] ?? $defaults['swatch_border_radius'] );
 		$output['swatch_border_radius'] = min( 60, max( 0, $radius ) );
 
-		// Tooltip settings.
+		// Tooltip settings. An invalid non-empty hex makes sanitize_hex_color()
+		// return null, so fall back to the default rather than persisting null.
 		$output['tooltip_enabled']    = ! empty( $input['tooltip_enabled'] );
-		$output['tooltip_bg_color']   = ! empty( $input['tooltip_bg_color'] ) ? sanitize_hex_color( $input['tooltip_bg_color'] ) : $defaults['tooltip_bg_color'];
-		$output['tooltip_text_color'] = ! empty( $input['tooltip_text_color'] ) ? sanitize_hex_color( $input['tooltip_text_color'] ) : $defaults['tooltip_text_color'];
+		$output['tooltip_bg_color']   = ! empty( $input['tooltip_bg_color'] ) ? ( sanitize_hex_color( $input['tooltip_bg_color'] ) ?: $defaults['tooltip_bg_color'] ) : $defaults['tooltip_bg_color'];
+		$output['tooltip_text_color'] = ! empty( $input['tooltip_text_color'] ) ? ( sanitize_hex_color( $input['tooltip_text_color'] ) ?: $defaults['tooltip_text_color'] ) : $defaults['tooltip_text_color'];
 		$output['tooltip_position']   = in_array( $input['tooltip_position'] ?? '', array( 'top', 'bottom' ), true )
 			? $input['tooltip_position']
 			: $defaults['tooltip_position'];
@@ -230,8 +231,9 @@ class SettingsRegistry extends AbstractModule {
 		$output['loop_image_swap']   = ! empty( $input['loop_image_swap'] );
 		$output['loop_lazy_load']    = ! empty( $input['loop_lazy_load'] );
 
-		// Styling.
-		$output['selected_border_color'] = ! empty( $input['selected_border_color'] ) ? sanitize_hex_color( $input['selected_border_color'] ) : $defaults['selected_border_color'];
+		// Styling. Guard against sanitize_hex_color() returning null for a
+		// non-empty but malformed value, which would otherwise be persisted.
+		$output['selected_border_color'] = ! empty( $input['selected_border_color'] ) ? ( sanitize_hex_color( $input['selected_border_color'] ) ?: $defaults['selected_border_color'] ) : $defaults['selected_border_color'];
 		$sel_width = absint( $input['selected_border_width'] ?? $defaults['selected_border_width'] );
 		$output['selected_border_width'] = min( 6, max( 1, $sel_width ) );
 
@@ -239,7 +241,7 @@ class SettingsRegistry extends AbstractModule {
 		$output['selected_style']      = in_array( $input['selected_style'] ?? '', $valid_sel_styles, true )
 			? $input['selected_style']
 			: $defaults['selected_style'];
-		$output['selected_ring_color'] = ! empty( $input['selected_ring_color'] ) ? sanitize_hex_color( $input['selected_ring_color'] ) : $defaults['selected_ring_color'];
+		$output['selected_ring_color'] = ! empty( $input['selected_ring_color'] ) ? ( sanitize_hex_color( $input['selected_ring_color'] ) ?: $defaults['selected_ring_color'] ) : $defaults['selected_ring_color'];
 
 		$spacing_between = absint( $input['spacing_between'] ?? $defaults['spacing_between'] );
 		$output['spacing_between'] = min( 30, max( 0, $spacing_between ) );

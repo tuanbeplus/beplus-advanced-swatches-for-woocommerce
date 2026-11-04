@@ -51,6 +51,13 @@ class SwatchRenderer extends AbstractModule {
 
 		$settings = beplus_advanced_swatches_for_woocommerce_get_settings();
 
+		// Display-only instances (the Product Swatches block and the
+		// [beplus_product_swatches] shortcode) render a static preview: they
+		// have no WooCommerce variations form to drive, so their swatches must
+		// not pretend to select a variation.
+		$display_only = ! empty( $overrides['display_only'] );
+		$settings['display_only'] = $display_only;
+
 		// Per-instance overrides (used by the Product Swatches block).
 		if ( array_key_exists( 'show_attribute_label', $overrides ) ) {
 			$settings['show_attribute_label'] = (bool) $overrides['show_attribute_label'];
@@ -77,13 +84,14 @@ class SwatchRenderer extends AbstractModule {
 		beplus_advanced_swatches_for_woocommerce_get_template(
 			'swatch-wrapper.php',
 			array(
-				'product_id' => $product_id,
-				'context'    => $context,
-				'data'       => $data,
-				'before'     => $before,
-				'groups'     => $groups,
-				'after'      => $after,
-				'settings'   => $settings,
+				'product_id'   => $product_id,
+				'context'      => $context,
+				'data'         => $data,
+				'before'       => $before,
+				'groups'       => $groups,
+				'after'        => $after,
+				'settings'     => $settings,
+				'display_only' => $display_only,
 			)
 		);
 		$html = (string) ob_get_clean();
@@ -91,9 +99,11 @@ class SwatchRenderer extends AbstractModule {
 		// Defensive fallback if a theme removes/renames the wrapper template.
 		if ( '' === trim( $html ) ) {
 			$html = sprintf(
-				'<div class="bpaswc-swatches bpaswc-swatches--%1$s" data-product-id="%2$d" data-context="%1$s">%3$s%4$s%5$s</div>',
+				'<div class="bpaswc-swatches bpaswc-swatches--%1$s%2$s" data-product-id="%3$d" data-context="%1$s"%4$s>%5$s%6$s%7$s</div>',
 				esc_attr( $context ),
+				$display_only ? ' bpaswc-swatches--display-only' : '',
 				$product_id,
+				$display_only ? ' data-bpaswc-display-only="1"' : '',
 				$before,
 				$groups,
 				$after
@@ -126,6 +136,14 @@ class SwatchRenderer extends AbstractModule {
 
 		if ( ! $renderer ) {
 			return '';
+		}
+
+		// The "lazy load" setting only applies to catalogue (loop) imagery.
+		// A single-product swatch is part of the main view, so never lazy-load
+		// it. Force the flag off for every non-loop context (settings are a
+		// local copy, so the caller's array is untouched).
+		if ( 'loop' !== $context ) {
+			$settings['loop_lazy_load'] = false;
 		}
 
 		$attribute  = isset( $group['attribute_raw'] ) ? (string) $group['attribute_raw'] : '';
@@ -176,7 +194,7 @@ class SwatchRenderer extends AbstractModule {
 		}
 
 		$clear_html = '';
-		if ( ! empty( $settings['show_clear_link'] ) && 'single' === $context ) {
+		if ( empty( $settings['display_only'] ) && ! empty( $settings['show_clear_link'] ) && 'single' === $context ) {
 			$clear_html = sprintf(
 				'<a href="#" class="bpaswc-swatch-clear" data-attribute="%s" role="button">%s</a>',
 				esc_attr( $attribute ),
@@ -252,13 +270,12 @@ class SwatchRenderer extends AbstractModule {
 			$item = (string) ob_get_clean();
 		} else {
 			$item = $renderer->render( $term, $settings, $is_selected, $is_disabled, $attribute );
-
-			// Apply a per-attribute size override via an inline custom property so the
-			// whole group (including tooltip positioning) scales consistently.
-			if ( '' !== $size_style ) {
-				$item = preg_replace( '/^<span(\s|>)/', '<span style="' . esc_attr( $size_style ) . '"$1', $item, 1 );
-			}
 		}
+
+		// Apply the per-attribute size override to whichever markup was
+		// produced, so a theme's swatch-item.php override keeps the inline
+		// custom properties too (previously only the default renderer did).
+		$item = $this->apply_size_style( $item, $size_style );
 
 		/**
 		 * Filter an individual swatch item HTML.
@@ -277,6 +294,48 @@ class SwatchRenderer extends AbstractModule {
 		do_action( HookManager::ACTION_AFTER_SWATCH_ITEM, $term, $group, $settings, $context );
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Inject a per-group size custom property into a swatch item's root element.
+	 *
+	 * Applies to both the built-in renderers and a theme's `swatch-item.php`
+	 * override. When the root element already carries a `style` attribute the
+	 * custom properties are merged into it instead of adding a duplicate
+	 * attribute; otherwise a new `style` attribute is added.
+	 *
+	 * @param string $item       Rendered swatch item HTML.
+	 * @param string $size_style CSS custom-property declarations, or '' to skip.
+	 * @return string
+	 */
+	private function apply_size_style( string $item, string $size_style ): string {
+		if ( '' === $size_style || '' === trim( $item ) ) {
+			return $item;
+		}
+
+		$result = preg_replace_callback(
+			'/^(\s*<[a-zA-Z][a-zA-Z0-9-]*)([^>]*?)(\s*\/?>)/s',
+			static function ( array $matches ) use ( $size_style ): string {
+				$attributes = $matches[2];
+
+				if ( preg_match( '/style\s*=\s*(["\'])(.*?)\1/is', $attributes, $style_match ) ) {
+					$merged     = rtrim( $style_match[2], " \t\n\r\0\x0B;" ) . ';' . $size_style;
+					$attributes = str_replace(
+						$style_match[0],
+						'style="' . $merged . '"',
+						$attributes
+					);
+				} else {
+					$attributes .= ' style="' . esc_attr( $size_style ) . '"';
+				}
+
+				return $matches[1] . $attributes . $matches[3];
+			},
+			$item,
+			1
+		);
+
+		return (string) $result;
 	}
 
 	/**

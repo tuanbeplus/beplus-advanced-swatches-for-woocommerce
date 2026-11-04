@@ -34,6 +34,10 @@ add_shortcode( 'beplus_product_swatches', 'beplus_advanced_swatches_for_woocomme
 /**
  * Render swatches for a product via [beplus_product_swatches].
  *
+ * Output is a static, display-only preview (matching the Product Swatches
+ * block): an arbitrary post/page has no WooCommerce variations form to drive,
+ * so the swatches do not select a variation.
+ *
  * @param array<string, mixed>|string $atts Shortcode attributes.
  * @return string
  */
@@ -63,5 +67,5 @@ function beplus_advanced_swatches_for_woocommerce_shortcode( $atts ): string {
 		return '';
 	}
 
-	return $renderer->render_swatches( $product_id, $context );
+	return $renderer->render_swatches( $product_id, $context, array( 'display_only' => true ) );
 }

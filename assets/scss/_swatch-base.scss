@@ -75,6 +75,20 @@
 	}
 }
 
+// Display-only previews (Product Swatches block, [beplus_product_swatches]
+// shortcode) are static: no hover/press affordance and no pointer interaction.
+.bpaswc-swatches--display-only {
+	.bpaswc-swatch-item {
+		cursor: default;
+		pointer-events: none;
+	}
+
+	.bpaswc-swatch-item__state,
+	.bpaswc-swatch-clear {
+		display: none;
+	}
+}
+
 // MD3 ink ripple, injected by the frontend JS on press.
 .bpaswc-swatch-item__state .bpaswc-ripple {
 	position: absolute;

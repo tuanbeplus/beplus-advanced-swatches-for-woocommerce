@@ -162,8 +162,22 @@ class SingleProduct extends AbstractModule {
 					$attributes .= ' class="bpaswc-select--hidden"';
 				}
 
-				// Inline style guarantees hiding even before CSS loads.
-				$attributes .= ' style="display:none !important;"';
+				// Inline style guarantees hiding even before CSS loads. Merge
+				// into an existing style attribute (rather than appending a
+				// second one) in case the theme/plugin already set one.
+				if ( preg_match( '/style=(["\'])(.*?)\1/i', $attributes, $style_match ) ) {
+					$original_style = rtrim( $style_match[2], " \t\n\r\0\x0B;" );
+					$new_style      = '' === $original_style
+						? 'display:none !important;'
+						: $original_style . ';display:none !important;';
+					$attributes     = str_replace(
+						$style_match[0],
+						'style="' . $new_style . '"',
+						$attributes
+					);
+				} else {
+					$attributes .= ' style="display:none !important;"';
+				}
 
 				return '<select' . $attributes . '>';
 			},

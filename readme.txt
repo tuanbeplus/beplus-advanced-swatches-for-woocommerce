@@ -31,7 +31,7 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 * **Auto-select first available** — optionally preselect the first in-stock variation
 * **Variation image preview** — swap the loop thumbnail when clicking a swatch with a variation image
 * **Clear selection link** — let shoppers reset a chosen attribute
-* **Gutenberg block** — a "Product Swatches" block for use in any block template
+* **Gutenberg block** — a "Product Swatches" block for use in any block template (renders a static, display-only preview)
 * **Template override system** — copy templates into your theme to customize markup
 * **20+ action and filter hooks** for deep customization
 * **Clean, performant CSS** — compiled from SCSS with minification on release
@@ -93,6 +93,8 @@ Yes. Configure dimensions, shapes, colors, and tooltips from the settings page, 
 = How do I use the swatches in a custom template? =
 
 Use the `[beplus_product_swatches]` shortcode, the "Product Swatches" Gutenberg block, or call the renderer via the `beplus_advanced_swatches_for_woocommerce_container()` helper. Templates can also be overridden by copying them into `your-theme/beplus-advanced-swatches-for-woocommerce/`.
+
+The shortcode and block embed a **display-only** swatch preview: because an arbitrary post or block template has no WooCommerce variations form, clicking those swatches does not select a variation. Use them to showcase available options; variation selection happens on the product page itself.
 
 = Can I add my own swatch type? =
 
