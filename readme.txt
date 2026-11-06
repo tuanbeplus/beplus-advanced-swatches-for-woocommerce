@@ -20,14 +20,14 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 
 = Key Features =
 
-* **4 swatch types** — Color, Image, Button/Label, and Enhanced Select
-* **Per-attribute configuration** — choose the swatch type and shape for each global product attribute
+* **5 swatch types** — Color, Multi-Color, Image, Button/Label, and Enhanced Select
+* **Per-attribute configuration** — choose the swatch type, shape, and multi-color layout for each global product attribute
 * **Configurable dimensions** — set swatch width and height in pixels
 * **3 shapes** — Round, Square, and Rounded Corner
 * **Single product integration** — replaces the variation dropdown with inline swatches
 * **Product loop integration** — display swatches on shop/category archives with a configurable position
 * **Tooltips** — optional hover/focus tooltips with custom background and text colors
-* **Out-of-stock styling** — visually mark unavailable variations (dimmed, blurred, or crossed out)
+* **Out-of-stock styling** — visually mark unavailable variations (dimmed, crossed out, or hidden)
 * **Auto-select first available** — optionally preselect the first in-stock variation
 * **Variation image preview** — swap the loop thumbnail when clicking a swatch with a variation image
 * **Clear selection link** — let shoppers reset a chosen attribute

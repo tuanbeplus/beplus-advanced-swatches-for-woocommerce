@@ -382,6 +382,23 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			}
 		}
 	}
+
+	.bpaswc-colors-repeater {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		max-width: 420px;
+	}
+
+	.bpaswc-color-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.bpaswc-add-color {
+		margin-top: 6px;
+	}
 }
 
 // -----------------------------------------------------------------------------
@@ -535,13 +552,28 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 
 		// Show only the field that matches the selected swatch type.
 		&[data-bpaswc-effective='image'] {
-			.bpaswc-col--color {
+			.bpaswc-col--color,
+			.bpaswc-col--multicolor {
 				display: none;
 			}
 		}
 
 		&[data-bpaswc-effective='color'] {
-			.bpaswc-col--image {
+			.bpaswc-col--image,
+			.bpaswc-col--multicolor {
+				display: none;
+			}
+		}
+
+		&[data-bpaswc-effective='multicolor'] {
+			.bpaswc-col--image,
+			.bpaswc-col--color {
+				display: none;
+			}
+		}
+
+		&:not([data-bpaswc-effective='multicolor']) {
+			.bpaswc-col--multicolor {
 				display: none;
 			}
 		}
@@ -705,6 +737,28 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			}
 		}
 
+		.bpaswc-multicolor-cell {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+
+			.bpaswc-multicolor-input {
+				width: 210px;
+				margin: 0;
+			}
+		}
+
+		.bpaswc-multicolor-preview {
+			display: inline-block;
+			flex: 0 0 auto;
+			width: 32px;
+			height: 32px;
+			border: 1px solid #ccd0d4;
+			border-radius: 4px;
+			background-size: cover;
+			background-position: center;
+		}
+
 		.wp-picker-container {
 			display: inline-block;
 			vertical-align: middle;
@@ -751,5 +805,120 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 				align-items: flex-start;
 			}
 		}
+	}
+}
+
+// Read-only Swatch Overview screen (WooCommerce → Swatch Overview).
+// Reuses the settings design system (`.bpaswc-settings__header` / `__card`);
+// only the data-table and filter bits are specific to this screen.
+.bpaswc-overview {
+	&__filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
+		margin: 0 0 14px;
+		padding: 10px 12px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 6px;
+		background: $bpaswc-admin-bg;
+
+		input[type="search"],
+		select {
+			margin: 0;
+		}
+
+		input[type="search"] {
+			min-width: 240px;
+		}
+
+		.button {
+			margin: 0;
+		}
+	}
+
+	&__checkbox {
+		display: inline-flex;
+		gap: 6px;
+		align-items: center;
+		color: $bpaswc-admin-muted;
+		font-size: 12.5px;
+	}
+
+	&__table {
+		margin-top: 0;
+		box-shadow: none;
+
+		td {
+			vertical-align: middle;
+		}
+
+		th {
+			font-weight: 600;
+		}
+	}
+
+	&__thumb {
+		width: 22px;
+		height: 22px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 3px;
+		object-fit: cover;
+		vertical-align: middle;
+	}
+
+	&__dot {
+		display: inline-block;
+		width: 22px;
+		height: 22px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 50%;
+		vertical-align: middle;
+	}
+
+	&__muted {
+		color: $bpaswc-admin-muted;
+		font-size: 12px;
+	}
+
+	&__badge {
+		display: inline-block;
+		padding: 1px 8px;
+		border-radius: 999px;
+		background: #f0f0f1;
+		font-size: 11px;
+		font-weight: 600;
+
+		&--warn {
+			color: #b32d2e;
+			background: #fcf0f1;
+		}
+	}
+
+	&__chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+
+	&__chip {
+		display: inline-flex;
+		gap: 5px;
+		align-items: center;
+		padding: 2px 8px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 999px;
+		background: #fff;
+		font-size: 12px;
+	}
+
+	&__chip-label {
+		white-space: nowrap;
+	}
+
+	// Tables live inside the shared cards, so they should not add a second
+	// shadow on top of the card.
+	.bpaswc-settings__card &__table {
+		border-color: $bpaswc-admin-border;
 	}
 }

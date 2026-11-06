@@ -270,6 +270,7 @@ class SwatchDataProvider extends AbstractModule {
 		$type     = $this->resolve_type( $attribute_name, $taxonomy, $settings, $product_config );
 		$shape    = $this->resolve_shape( $attribute_name, $taxonomy, $product_config );
 		$size     = $this->resolve_size( $attribute_name, $product_config );
+		$layout   = $this->resolve_multicolor_layout( $taxonomy );
 		$label    = wc_attribute_label( $attribute_name );
 
 		$terms = array();
@@ -281,7 +282,7 @@ class SwatchDataProvider extends AbstractModule {
 		}
 
 		foreach ( $options as $option ) {
-			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index );
+			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index, $layout );
 		}
 
 		$group = array(
@@ -349,7 +350,7 @@ class SwatchDataProvider extends AbstractModule {
 	 *
 	 * @param string $taxonomy Taxonomy name.
 	 * @param string $option   Option slug.
-	 * @return array{term_id:int, name:string, color:string, image_id:int, tooltip:string, image_url:string}
+	 * @return array{term_id:int, name:string, color:string, colors:array<int,string>, image_id:int, tooltip:string, image_url:string}
 	 */
 	private function resolve_term( string $taxonomy, string $option ): array {
 		$key = $taxonomy . '|' . $option;
@@ -361,6 +362,7 @@ class SwatchDataProvider extends AbstractModule {
 			'term_id'   => 0,
 			'name'      => $option,
 			'color'     => '',
+			'colors'    => array(),
 			'image_id'  => 0,
 			'tooltip'   => '',
 			'image_url' => '',
@@ -371,6 +373,7 @@ class SwatchDataProvider extends AbstractModule {
 			$resolved['term_id']   = (int) $term->term_id;
 			$resolved['name']      = $term->name;
 			$resolved['color']     = (string) get_term_meta( $term->term_id, TermMeta::META_COLOR, true );
+			$resolved['colors']    = ColorPattern::normalize_colors( get_term_meta( $term->term_id, TermMeta::META_COLORS, true ) );
 			$resolved['image_id']  = absint( get_term_meta( $term->term_id, TermMeta::META_IMAGE, true ) );
 			$resolved['tooltip']   = (string) get_term_meta( $term->term_id, TermMeta::META_TOOLTIP, true );
 			$resolved['image_url'] = $resolved['image_id']
@@ -394,12 +397,14 @@ class SwatchDataProvider extends AbstractModule {
 	 * @param array<string, mixed> $product_config  Per-product override config.
 	 * @param string               $swatch_type     Resolved swatch type.
 	 * @param array<string, mixed> $variation_index Pre-built variation index.
+	 * @param string               $colors_layout   Resolved multi-color layout.
 	 * @return array<string, mixed>
 	 */
-	private function build_term( \WC_Product $product, string $attribute_name, string $taxonomy, string $option, string $shape, array $product_config = array(), string $swatch_type = '', array $variation_index = array() ): array {
+	private function build_term( \WC_Product $product, string $attribute_name, string $taxonomy, string $option, string $shape, array $product_config = array(), string $swatch_type = '', array $variation_index = array(), string $colors_layout = '' ): array {
 		$term_id   = 0;
 		$name      = $option;
 		$color     = '';
+		$colors    = array();
 		$image_id  = 0;
 		$image_url = '';
 		$tooltip   = '';
@@ -409,6 +414,7 @@ class SwatchDataProvider extends AbstractModule {
 			$term_id   = $resolved['term_id'];
 			$name      = $resolved['name'];
 			$color     = $resolved['color'];
+			$colors    = $resolved['colors'];
 			$image_id  = $resolved['image_id'];
 			$tooltip   = $resolved['tooltip'];
 			$image_url = $resolved['image_url'];
@@ -454,6 +460,10 @@ class SwatchDataProvider extends AbstractModule {
 				$color = (string) $term_overrides['color'];
 			}
 
+			if ( ! empty( $term_overrides['colors'] ) ) {
+				$colors = ColorPattern::normalize_colors( $term_overrides['colors'] );
+			}
+
 			if ( ! empty( $term_overrides['tooltip'] ) ) {
 				$tooltip = (string) $term_overrides['tooltip'];
 			}
@@ -472,6 +482,8 @@ class SwatchDataProvider extends AbstractModule {
 			'name'            => $name,
 			'slug'            => $option,
 			'color'           => $color,
+			'colors'          => $colors,
+			'colors_layout'   => ColorPattern::normalize_layout( $colors_layout ),
 			'image_id'        => $image_id,
 			'image_url'       => $image_url,
 			'tooltip'         => $tooltip,
@@ -617,7 +629,7 @@ class SwatchDataProvider extends AbstractModule {
 			?? $product_config['attributes'][ $attr_key ]['type']
 			?? '';
 		if ( ! empty( $per_attr_type ) && 'default' !== $per_attr_type ) {
-			return (string) $per_attr_type;
+			return in_array( $per_attr_type, array( 'select', 'color', 'multicolor', 'image', 'button' ), true ) ? (string) $per_attr_type : 'select';
 		}
 
 		// 2. Global taxonomy setting.
@@ -627,7 +639,27 @@ class SwatchDataProvider extends AbstractModule {
 
 		// 3. Global fallback setting.
 		$type = (string) ( $settings['swatch_default_type'] ?? 'select' );
-		return in_array( $type, array( 'select', 'color', 'image', 'button' ), true ) ? $type : 'select';
+		return in_array( $type, array( 'select', 'color', 'multicolor', 'image', 'button' ), true ) ? $type : 'select';
+	}
+
+	/**
+	 * Resolve the multi-color layout for an attribute.
+	 *
+	 * Multi-color layouts are configured per attribute (WooCommerce attribute
+	 * option), falling back to the global setting, then to `vertical`. Custom
+	 * (non-taxonomy) attributes can only use the global default.
+	 *
+	 * @param string $taxonomy Taxonomy name (or empty for a custom attribute).
+	 * @return string
+	 */
+	private function resolve_multicolor_layout( string $taxonomy ): string {
+		if ( '' !== $taxonomy ) {
+			return AttributeConfig::get_multicolor_layout_for_taxonomy( $taxonomy );
+		}
+
+		return ColorPattern::normalize_layout(
+			(string) beplus_advanced_swatches_for_woocommerce_get_setting( 'multicolor_layout', ColorPattern::DEFAULT_LAYOUT )
+		);
 	}
 
 	/**

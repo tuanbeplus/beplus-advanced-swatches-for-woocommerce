@@ -35,7 +35,7 @@ if ( is_array( $option_names ) ) {
 // 3. Delete swatch term meta. A direct query avoids depending on WooCommerce
 // (which may be inactive when this plugin is deleted) and covers termmeta
 // rows belonging to any attribute taxonomy, including already-deleted ones.
-$term_meta_keys = array( 'bpaswc_color', 'bpaswc_image', 'bpaswc_tooltip' );
+$term_meta_keys = array( 'bpaswc_color', 'bpaswc_colors', 'bpaswc_image', 'bpaswc_tooltip' );
 
 foreach ( $term_meta_keys as $term_meta_key ) {
 	$wpdb->delete( $wpdb->termmeta, array( 'meta_key' => $term_meta_key ) );

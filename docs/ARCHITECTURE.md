@@ -8,8 +8,8 @@ The plugin uses a small service container and WordPress hooks. `Plugin::boot()` 
 Plugin bootstrap
   -> Core\Plugin + Container
       -> settings, assets, swatch registry/data/renderer
-      -> single product, product loop, variation helper
-      -> admin term/attribute/product configuration
+      -> single product, product loop
+      -> admin term/attribute/product configuration + read-only overview
       -> styling and blocks
 ```
 
@@ -22,7 +22,8 @@ Plugin bootstrap
 3. `SwatchDataProvider` converts product attributes and terms to normalized group/term data.
 4. `SwatchRenderer` selects a type renderer and template wrappers.
 5. `assets/js/src/swatches.js` updates the native select when a shopper chooses a swatch.
-6. WooCommerce's variation script emits events; the plugin syncs selected and disabled visual states.
+6. WooCommerce's variation script emits events; the plugin syncs selected and disabled visual states across **all** swatch groups: each group's options are resolved against the other groups' current values using WooCommerce's `data-product_variations` payload (combination exists + variation in stock + purchasable), and against the native `<select>` (which WooCommerce prunes when a combination is impossible). Out-of-stock options (`--disabled` + `--out-of-stock`) are decided on the server from variation stock/purchasability; the front end may **add** disabled state but never clears the server state, because WooCommerce's dropdown leaves out-of-stock options enabled (D-015, D-016).
+7. `SingleProduct::preserve_gallery_images()` (on `render_block`) merges the product-level image list into every variation's Interactivity API `image_ids`, in the product gallery's original order, so the block Product Gallery never hides product images when a variation is selected while the large image still swaps to the variation image (D-014).
 
 ### Product loop
 
@@ -34,6 +35,30 @@ Plugin bootstrap
 - Shortcode: `[beplus_product_swatches product_id="123"]`, registered in `includes/hooks.php`.
 - Both use the shared renderer, so do not assume a single-product variation form is present when changing markup or JavaScript. The block and shortcode render a **display-only** preview (D-008).
 
+## Availability and out-of-stock styles
+
+Two independent signals combine on the front end (D-015, D-016):
+
+| Signal | Source | Class | Meaning |
+| --- | --- | --- | --- |
+| Server availability | `SwatchDataProvider::build_variation_index()` + `get_option_availability()` | `--disabled`, `--out-of-stock`, `aria-disabled` | No variation for this option is both in stock and purchasable. Snapshotted once into `data-bpaswc-static-disabled` / `data-bpaswc-static-oos`. |
+| Combination availability | `syncAvailability()` / `resolveOptionAvailability()` from `data-product_variations` + the pruned native `<select>` | `--disabled` only | No buyable variation for the option **given the values selected in the other groups**. |
+
+JS may only **add** disabled state; it must never clear the server snapshot.
+
+Unavailable swatches are still **interactive** (D-019). They keep `pointer-events: auto`, show their tooltip on hover/focus (the tooltip text gains an `– Out of stock` suffix, and is referenced with `aria-describedby`), and on the single-product form the JS sets `tabindex="0"` for every swatch. If the native `<select>` still offers the value — WooCommerce keeps out-of-stock options enabled — a click selects it so WooCommerce itself reports "Out of stock"; combination-unavailable options (node removed by WooCommerce) are not selectable, keep `aria-disabled="true"`, use `cursor: help`, get the client-side reason `– Unavailable with this selection` in their tooltip, and flash that tooltip when clicked. Loop swatches have no form state, so their disabled items stay non-selectable (`aria-disabled="true"`) but are focusable (`tabindex="0"`) and hoverable so the tooltip is reachable on touch and keyboard. A combination-unavailable option carries `--disabled` only and is dimmed without a strike-through; the cross line is reserved for `--out-of-stock`. When the tooltip setting is off, the server renders the tooltip as `bpaswc-tooltip--sr` (visually hidden) so the reason still reaches assistive tech. `autoSelectFirst()` still skips `--disabled`, and `syncSelection()` reflects whatever value the native select actually holds — including an explicitly chosen out-of-stock option.
+
+The **Out of stock** setting (`out_of_stock_style`) has four values, all applied to `.bpaswc-swatch-item--out-of-stock` via `StylingModule::get_css()`:
+
+| Value | Visual | CSS |
+| --- | --- | --- |
+| `cross` (default) | dimmed + strike-through line | `_states.scss` draws the `::before` cross |
+| `blur` (legacy name) | **dimmed only** — no blur, no cross | suppression of `::before`; opacity from `--bpaswc-oos-opacity` |
+| `hide` | removed from view | `display: none` |
+| `none` | normal appearance | `opacity: 1`, no cross |
+
+Do **not** reintroduce `filter: blur()` — it was removed at the user's request (D-015). `blur` is kept only as the stored key for backward compatibility.
+
 ## Source layout
 
 | Path | Responsibility |
@@ -41,9 +66,9 @@ Plugin bootstrap
 | `src/Core/` | bootstrap, container, assets, hook names |
 | `src/Settings/` | settings page, defaults, sanitation |
 | `src/Swatches/` | data provider, rendering, tooltip, type registry |
-| `src/Swatches/Types/` | button, color, image, select renderers |
+| `src/Swatches/Types/` | button, color, multi-color, image, select renderers |
 | `src/Frontend/` | product-page and loop integration |
-| `src/Admin/` | taxonomy, term meta, product override UI |
+| `src/Admin/` | taxonomy, term meta, product override UI, read-only Swatch Overview screen |
 | `src/REST/` | public swatch data, protected settings routes, product swatch save |
 | `src/Styling/` | dynamic CSS variables/custom CSS |
 | `templates/` | overrideable PHP markup |
@@ -54,7 +79,8 @@ Plugin bootstrap
 `Admin\AttributeConfig` adds swatch controls to the WooCommerce global attribute add/edit screens (Products → Attributes):
 
 - **Swatch Type** — stored as `bpaswc_attr_type_<id>` (default = global setting).
-- **Swatch Shape** — stored as `bpaswc_attr_shape_<id>` (default = global setting).
+- **Swatch Shape** — stored as `bpaswc_attr_shape_<id>` (default = global setting). The resolved shape is emitted as a `bpaswc-swatch-item--<shape>` class; `_swatch-base.scss` gives `round` / `square` / `rounded` their radius. `rounded` reads `--bpaswc-swatch-corner` (the configured border radius in px) so an attribute can pick "rounded" even when the global shape is "round". The shape is resolved **per attribute** (product override → taxonomy option → global setting), which is why the class — not the global `--bpaswc-swatch-radius` var alone — determines the final radius.
+- **Multi-Color Layout** — stored as `bpaswc_attr_layout_<id>` (`vertical`, `horizontal`, `diagonal`, `quad`, `dots`). Read via `AttributeConfig::get_multicolor_layout_for_taxonomy()`.
 - **Display in the product loop** — stored as `bpaswc_attr_loop_<id>`; values are `yes`/`no` and the default is `yes`. Read via `AttributeConfig::is_loop_visible_for_taxonomy()`.
 
 `SwatchDataProvider::get_product_swatch_data()` skips attributes that are opted out when the render context is `loop`. Single-product rendering is unaffected. The resolution order is:
@@ -65,9 +91,30 @@ Plugin bootstrap
 
 Custom (non-taxonomy) attributes have no taxonomy step. The final decision can be overridden with the `beplus_advanced_swatches.attribute_loop_visible` filter (`HookManager::FILTER_ATTR_LOOP_VISIBLE`). All three per-attribute options are removed on attribute deletion and by `uninstall.php` (prefix `bpaswc_attr_`).
 
+## Multi-color swatches
+
+`Swatches\Types\MultiColorSwatch` (type slug `multicolor`) renders an item made of 2–5 colors. The ordered color list is stored as term meta `bpaswc_colors` (array of hex strings); the layout is **per attribute** (`bpaswc_attr_layout_<id>` → global `multicolor_layout` → `vertical`). Term meta never stores a layout, so changing the attribute layout instantly restyles every term.
+
+The gradient is generated in PHP by `Swatches\ColorPattern::build()` and emitted as an inline `background-image` on the existing `.bpaswc-swatch-item__color` chip — CSS cannot count list items. Layouts: `vertical` / `horizontal` / `diagonal` (hard-stop `linear-gradient`), `quad` (`conic-gradient` with four slices), `dots` (radial layers over a solid base). One color degrades to a solid fill. Because the markup is identical to a color swatch, selection, availability, out-of-stock styling, loops and display-only previews work without extra JavaScript. `ColorPattern` is shared by the front-end renderer, the admin previews (`TermMeta::render_preview()`), the read-only overview, and the product editor column, so they cannot drift.
+
+Custom product attributes get their colors from the product editor (`_bpaswc_swatch_config → attributes.<attr>.terms.<slug>.colors`, stored as an array after sanitisation) and always use the global layout. `uninstall.php` removes `bpaswc_colors` and the layout options.
+
 ## Per-product configuration (Swatches tab)
 
-`Admin\ProductEditor` renders the product data → **Swatches** tab and stores the result in the `_bpaswc_swatch_config` post meta (`type`, `shape`, `size`, `loop`, and per-term `image_id`/`image_url`/`color`).
+`Admin\ProductEditor` renders the product data → **Swatches** tab and stores the result in the `_bpaswc_swatch_config` post meta. The stored shape is a single top-level key `attributes`, keyed by attribute name (`color`, `pa_size`, …); each entry holds `type`, `shape`, `size`, `loop` (`yes`/`no`) and a nested `terms` map of per-term overrides (`image_id`, `image_url`, `color`, `colors`):
+
+```text
+_bpaswc_swatch_config = [
+  'attributes' => [
+    'pa_color' => [
+      'type' => 'color', 'shape' => 'default', 'size' => 0, 'loop' => 'yes',
+      'terms' => [ 'red' => [ 'color' => '#ff0000', ... ], ... ],
+    ],
+  ],
+]
+```
+
+`ProductEditor::get_product_config()` is the single reader used by `SwatchDataProvider`. Older builds also wrote top-level `override` / `type` / `shape` / `tooltip` keys; they are **ignored** (the product-wide override UI was removed), so do not read them. A defensive lookup also accepts the attribute key without the `pa_` prefix (see `resolve_type()` / `resolve_shape()` / `resolve_size()`).
 
 Saving happens in two ways, both routed through `ProductEditor::persist_swatch_config()` so they cannot drift:
 
@@ -77,6 +124,28 @@ Saving happens in two ways, both routed through `ProductEditor::persist_swatch_c
 The endpoint requires the `edit_product` capability for the target product. Empty payloads delete the config meta, mirroring a normal save with the panel empty.
 
 The panel markup is built by `ProductEditor::get_panel_html()`, which is shared by the initial page render and the **GET** variant of the same REST route. After WooCommerce saves the Attributes tab it fires `woocommerce_attributes_saved`; the admin script listens for it and re-fetches the panel so newly added/removed option values appear without a page reload.
+
+## Swatch Overview (read-only)
+
+`Admin\SwatchOverview` adds **WooCommerce → Swatch Overview** (`admin.php?page=beplus-advanced-swatches-overview`, capability `manage_woocommerce`). It is a discovery screen only: no form, no inputs, no write path, no REST endpoint. Editing still happens on the term screen or the product → Swatches panel.
+
+The screen deliberately **reuses the settings-page design system** instead of inventing its own chrome: the wrapper carries `bpaswc-settings` + `bpaswc-overview`, so it gets the same banner header (`bpaswc-settings__header`, `__title`, `__subtitle`, `__badge`), card (`__card`, `__card-header`, `__card-title`, `__card-desc`) and spacing. Only the filter bar and the data tables are `bpaswc-overview__*`. Because the settings JS roots itself on `.bpaswc-settings`, it now requires a `.bpaswc-settings__form` descendant, so the settings handlers never bind on the overview page.
+
+It renders two independent tables because the data has two sources:
+
+| Table | Source | Rows | Edit link |
+| --- | --- | --- | --- |
+| Attribute terms (global) | `wc_get_attribute_taxonomies()` + `get_terms()` + term meta (`bpaswc_color` / `bpaswc_image` / `bpaswc_tooltip`) | one per term with swatch data (toggle shows empty terms) | `get_edit_term_link()` |
+| Product-specific | `_bpaswc_swatch_config` (`ProductEditor::get_product_config()`) | one per **configured** product × attribute (setups with 0 configured terms are skipped) | product edit + `#bpaswc_swatches_panel`, new tab |
+
+Details worth keeping:
+
+- The term table filters with a `meta_query` `EXISTS` check (so unconfigured terms are not loaded by default), primes the term-meta cache, and paginates in PHP. The product table loads every product that has `_bpaswc_swatch_config` in one query, drops setups with 0 configured terms, then paginates in PHP so the count matches the rows actually shown.
+- Product rows show the resolved type, only the overrides that differ from defaults (shape/size/loop), and `configured / total` term counts. `configured` means the term override actually carries a color, image id, or image URL. Only setups with at least one configured term are listed; the count line still shows completeness (e.g. `1 / 4 configured`).
+- Two warning badges help diagnose broken site data: **stale** (term key is not among the product's current variation attribute values) and **missing terms** (term key is not a slug in the taxonomy — e.g. product 1419's removed `blue`/`dark-red`/`yellow` terms).
+- Preview markup comes from `TermMeta::render_preview()`, shared with the attribute term-list column so both stay visually identical.
+- Every **Edit** link opens in a new tab (`target="_blank" rel="noopener noreferrer"`) so the overview stays open while editing.
+- The product edit link relies on `openDeepLinkedProductTab()` in `admin/js/src/settings.js`, which validates `location.hash` and clicks the matching `ul.wc-tabs` link. Without it WooCommerce would land on the General tab.
 
 ## Rendering and templates
 

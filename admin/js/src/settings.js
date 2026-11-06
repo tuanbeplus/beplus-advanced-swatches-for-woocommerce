@@ -111,6 +111,54 @@ const $ = require( 'jquery' );
 			$wrapper.find( '.bpaswc-term-image-preview' ).hide().find( 'img' ).attr( 'src', '' );
 		} );
 
+		// Multi-color repeater: add/remove color rows and re-init pickers.
+		function syncColorRepeaterState( $repeater ) {
+			const min = parseInt( $repeater.data( 'min' ), 10 ) || 2;
+			const max = parseInt( $repeater.data( 'max' ), 10 ) || 5;
+			const count = $repeater.children( '.bpaswc-color-row' ).length;
+			const $addBtn = $repeater.closest( '.bpaswc-term-field' ).find( '.bpaswc-add-color' );
+
+			$addBtn.prop( 'disabled', count >= max );
+			$repeater.children( '.bpaswc-color-row' ).find( '.bpaswc-remove-color' ).prop( 'disabled', count <= min );
+		}
+
+		$( '.bpaswc-colors-repeater' ).each( function () {
+			syncColorRepeaterState( $( this ) );
+		} );
+
+		$( document ).on( 'click', '.bpaswc-add-color', function ( e ) {
+			e.preventDefault();
+			const $repeater = $( this ).closest( '.bpaswc-term-field' ).find( '.bpaswc-colors-repeater' );
+			const max = parseInt( $repeater.data( 'max' ), 10 ) || 5;
+
+			if ( $repeater.children( '.bpaswc-color-row' ).length >= max ) {
+				return;
+			}
+
+			const template = $repeater.find( 'template.bpaswc-color-row-template' )[ 0 ];
+			if ( ! template ) {
+				return;
+			}
+
+			const row = template.content.firstElementChild.cloneNode( true );
+			template.parentNode.insertBefore( row, template );
+			initColorPickers( $( row ) );
+			syncColorRepeaterState( $repeater );
+		} );
+
+		$( document ).on( 'click', '.bpaswc-remove-color', function ( e ) {
+			e.preventDefault();
+			const $repeater = $( this ).closest( '.bpaswc-colors-repeater' );
+			const min = parseInt( $repeater.data( 'min' ), 10 ) || 2;
+
+			if ( $repeater.children( '.bpaswc-color-row' ).length <= min ) {
+				return;
+			}
+
+			$( this ).closest( '.bpaswc-color-row' ).remove();
+			syncColorRepeaterState( $repeater );
+		} );
+
 		// After adding term via AJAX on edit-tags.php, reset and re-initialize fields.
 		$( document ).ajaxComplete( function ( event, xhr, settings ) {
 			if ( ! settings.data || typeof settings.data !== 'string' ) {
@@ -133,6 +181,16 @@ const $ = require( 'jquery' );
 					$addTag.find( 'input[name="bpaswc_image"]' ).val( '' );
 					$addTag.find( '.bpaswc-term-image-preview' ).hide().find( 'img' ).attr( 'src', '' );
 					$addTag.find( '#bpaswc-term-tooltip' ).val( '' );
+
+					// Reset multi-color rows to defaults.
+					$addTag.find( '.bpaswc-colors-repeater .bpaswc-color-picker' ).each( function () {
+						const $input = $( this );
+						if ( $input.data( 'wpWpColorPicker' ) ) {
+							$input.wpColorPicker( 'color', '#000000' );
+						} else {
+							$input.val( '#000000' );
+						}
+					} );
 
 					// Re-ensure picker is initialized
 					initColorPickers( $addTag );
@@ -519,6 +577,25 @@ const $ = require( 'jquery' );
 		} );
 	}
 
+	/**
+	 * Open the product data tab named by the URL hash.
+	 *
+	 * The Swatch Overview screen links to
+	 * `post.php?post=<id>&action=edit#bpaswc_swatches_panel`. WooCommerce opens
+	 * the General tab by default, so a valid hash is turned into a click on the
+	 * matching tab link. The hash is validated first to avoid building a
+	 * selector from arbitrary input.
+	 */
+	function openDeepLinkedProductTab() {
+		const hash = window.location.hash;
+
+		if ( ! /^#[A-Za-z0-9_-]+$/.test( hash ) ) {
+			return;
+		}
+
+		$( 'ul.wc-tabs a[href="' + hash + '"]' ).first().trigger( 'click' );
+	}
+
 	// Document Ready initialization.
 	$( function () {
 		// Initialize any color pickers present.
@@ -530,8 +607,13 @@ const $ = require( 'jquery' );
 		// Initialize product editor handlers.
 		initProductEditor();
 
-		// Initialize settings page if present.
-		const $root = $( '.bpaswc-settings' );
+		// Open the tab targeted by the URL hash (Swatch Overview deep links).
+		openDeepLinkedProductTab();
+
+		// Initialize settings page if present. The read-only Swatch Overview
+		// reuses the `.bpaswc-settings` layout classes but has no settings form,
+		// so require the form before wiring the settings handlers.
+		const $root = $( '.bpaswc-settings' ).has( '.bpaswc-settings__form' );
 		if ( $root.length ) {
 			initSettingsPage( $root );
 		}

@@ -35,6 +35,94 @@ class SingleProduct extends AbstractModule {
 		}
 
 		add_filter( 'woocommerce_dropdown_variation_attribute_options_html', array( $this, 'filter_dropdown_html' ), 10, 2 );
+
+		// WooCommerce's block Product Gallery hides product images that are not
+		// part of the selected variation's image list; keep them all visible.
+		add_filter( 'render_block', array( $this, 'preserve_gallery_images' ), 10, 2 );
+	}
+
+	/**
+	 * Keep every product gallery image visible after a variation is selected.
+	 *
+	 * WooCommerce's block Product Gallery replaces the visible image list with
+	 * the selected variation's `image_ids`. That list is built from the
+	 * variation's own image plus the parent gallery, but it drops the parent
+	 * *featured* image (and any variation-gallery-only images). Selecting a
+	 * variation other than the default one therefore hides the first product
+	 * image from both the large image strip and the thumbnail list, and only
+	 * re-selecting the default variation brings it back.
+	 *
+	 * WooCommerce builds this data without a filter, but it is stored in the
+	 * Interactivity API config, which stays mutable until the footer data is
+	 * printed. Merging the product-level image list into every variation list
+	 * keeps the product gallery's own order (so the featured image stays first)
+	 * while the large image still swaps, because the gallery scrolls to the
+	 * variation's own `image_id` separately.
+	 *
+	 * @param string               $block_content Rendered block HTML.
+	 * @param array<string, mixed> $block         Parsed block.
+	 * @return string
+	 */
+	public function preserve_gallery_images( string $block_content, array $block ): string {
+		if ( 'woocommerce/product-gallery' !== ( $block['blockName'] ?? '' ) ) {
+			return $block_content;
+		}
+
+		if ( ! function_exists( 'wp_interactivity_config' ) ) {
+			return $block_content;
+		}
+
+		$config = wp_interactivity_config( 'woocommerce' );
+		if ( empty( $config['products'] ) || ! is_array( $config['products'] ) ) {
+			return $block_content;
+		}
+
+		$changed = false;
+
+		foreach ( $config['products'] as $product_id => $product ) {
+			if ( empty( $product['image_ids'] ) || empty( $product['variations'] ) || ! is_array( $product['variations'] ) ) {
+				continue;
+			}
+
+			$product_image_ids = array_filter(
+				array_map( 'intval', (array) $product['image_ids'] ),
+				static function ( $image_id ) {
+					return $image_id > 0;
+				}
+			);
+
+			if ( empty( $product_image_ids ) ) {
+				continue;
+			}
+
+			foreach ( $product['variations'] as $variation_id => $variation ) {
+				if ( empty( $variation['image_ids'] ) || ! is_array( $variation['image_ids'] ) ) {
+					continue;
+				}
+
+				$variation_image_ids = array_map( 'intval', $variation['image_ids'] );
+
+				// Keep the product's own gallery order (so the featured image
+				// stays first) and only append variation images that the
+				// product gallery does not already contain. The gallery still
+				// scrolls to the variation image because it tracks the
+				// variation's image_id separately.
+				$merged_image_ids = array_values( array_unique( array_merge( $product_image_ids, $variation_image_ids ) ) );
+
+				if ( $merged_image_ids === $variation_image_ids ) {
+					continue;
+				}
+
+				$config['products'][ $product_id ]['variations'][ $variation_id ]['image_ids'] = $merged_image_ids;
+				$changed = true;
+			}
+		}
+
+		if ( $changed ) {
+			wp_interactivity_config( 'woocommerce', $config );
+		}
+
+		return $block_content;
 	}
 
 	/**

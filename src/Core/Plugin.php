@@ -18,6 +18,7 @@ use BeplusAdvancedSwatchesForWoocommerce\Frontend\ProductLoop;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\TermMeta;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\AttributeConfig;
 use BeplusAdvancedSwatchesForWoocommerce\Admin\ProductEditor;
+use BeplusAdvancedSwatchesForWoocommerce\Admin\SwatchOverview;
 use BeplusAdvancedSwatchesForWoocommerce\Styling\StylingModule;
 use BeplusAdvancedSwatchesForWoocommerce\REST\SwatchController;
 use BeplusAdvancedSwatchesForWoocommerce\REST\SettingsController;
@@ -116,6 +117,10 @@ class Plugin {
 			return new ProductEditor( $c );
 		} );
 
+		$this->container->set( SwatchOverview::class, function ( Container $c ) {
+			return new SwatchOverview( $c );
+		} );
+
 		$this->container->set( StylingModule::class, function ( Container $c ) {
 			return new StylingModule( $c );
 		} );
@@ -151,6 +156,7 @@ class Plugin {
 			TermMeta::class,
 			AttributeConfig::class,
 			ProductEditor::class,
+			SwatchOverview::class,
 			StylingModule::class,
 		);
 

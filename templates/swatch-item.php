@@ -52,6 +52,21 @@ if ( '' === $accessible_name ) {
 >
 	<?php if ( 'color' === $type ) : ?>
 		<span class="bpaswc-swatch-item__color" style="background-color:<?php echo esc_attr( ! empty( $term['color'] ) ? $term['color'] : '#CCCCCC' ); ?>;" aria-hidden="true"></span>
+	<?php elseif ( 'multicolor' === $type ) : ?>
+		<?php
+		$colors = \BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern::normalize_colors( $term['colors'] ?? array() );
+		if ( empty( $colors ) && ! empty( $term['color'] ) ) {
+			$colors = \BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern::normalize_colors( array( $term['color'] ) );
+		}
+		$layout = \BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern::normalize_layout( (string) ( $term['colors_layout'] ?? '' ) );
+		$base   = ! empty( $colors ) ? $colors[0] : '#CCCCCC';
+		$image  = count( $colors ) > 1 ? \BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern::build( $colors, $layout ) : '';
+		$style  = 'background-color:' . $base . ';';
+		if ( '' !== $image ) {
+			$style .= 'background-image:' . $image . ';';
+		}
+		?>
+		<span class="bpaswc-swatch-item__color" style="<?php echo esc_attr( $style ); ?>" aria-hidden="true"></span>
 	<?php elseif ( 'image' === $type && ! empty( $term['image_url'] ) ) : ?>
 		<img class="bpaswc-swatch-item__image" src="<?php echo esc_url( $term['image_url'] ); ?>" alt="<?php echo esc_attr( $term['name'] ?? '' ); ?>">
 	<?php else : ?>

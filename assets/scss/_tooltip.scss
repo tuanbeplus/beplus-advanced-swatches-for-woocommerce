@@ -6,6 +6,7 @@
  */
 
 @use 'variables' as *;
+@use 'mixins' as *;
 
 .bpaswc-swatch-item .bpaswc-tooltip {
 	position: absolute;
@@ -70,4 +71,20 @@
 	opacity: 1;
 	visibility: visible;
 	transform: translate(-50%, 0);
+}
+
+// A click on an option that cannot be selected must not be silent. The JS adds
+// `--hint` for a moment so the tooltip explains why nothing happened (D-019).
+.bpaswc-swatch-item--hint .bpaswc-tooltip {
+	opacity: 1;
+	visibility: visible;
+	transform: translate(-50%, 0);
+}
+
+// Keep the tooltip in the accessibility tree as an `aria-describedby` target
+// even when the visible tooltip is switched off. Without this, turning off the
+// tooltip setting would also hide the "Out of stock" reason from assistive
+// technology on an unavailable swatch (D-019).
+.bpaswc-swatch-item .bpaswc-tooltip.bpaswc-tooltip--sr {
+	@include bpaswc-visually-hidden;
 }

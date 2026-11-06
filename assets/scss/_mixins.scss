@@ -59,20 +59,27 @@
 	transition: opacity $bpaswc-md-duration-short $bpaswc-md-ease-standard;
 }
 
+// Per-attribute / per-product shape override. Uses `--bpaswc-swatch-corner`
+// (the configured border-radius in px) so an attribute can pick "rounded"
+// even when the global shape is "round", and vice versa.
 @mixin bpaswc-shape-style($shape) {
 	@if $shape == 'round' {
 		border-radius: 50%;
 	} @else if $shape == 'square' {
 		border-radius: 0;
 	} @else if $shape == 'rounded' {
-		border-radius: $bpaswc-radius;
+		border-radius: var(--bpaswc-swatch-corner, 5px);
 	}
 }
 
+// Unavailable options are dimmed but stay hoverable/focusable so a shopper can
+// read the tooltip and inspect the option (see D-019). On the single product
+// page the JS also allows selecting an option WooCommerce still offers, so
+// WooCommerce can report "out of stock" instead of the swatch silently doing
+// nothing. `pointer-events` is deliberately NOT disabled here.
 @mixin bpaswc-disabled {
 	opacity: $bpaswc-oos-opacity;
-	cursor: not-allowed;
-	pointer-events: none;
+	cursor: pointer;
 }
 
 @mixin bpaswc-visually-hidden {

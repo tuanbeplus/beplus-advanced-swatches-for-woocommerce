@@ -1,37 +1,49 @@
 # Project Rules
 
-## Required reading and logging
+Normative constraints for this repository. **Workflow and commands** live in
+[`CONTRIBUTING.md`](CONTRIBUTING.md); session rules, environment traps and the
+append-only task log live in root [`AGENTS.md`](../AGENTS.md).
 
-- Read root `AGENTS.md` before modifying the repository.
-- Treat `AGENTS.md` as append-only: do not rewrite or remove previous task entries.
-- After completing work, append a concise task entry with goal, changed paths, verification, and follow-ups.
-- Keep these `docs/` files current when their subject changes.
+## Source of truth
 
-## Source and build rules
+- Root `AGENTS.md` is authoritative and **append-only** — never rewrite or remove a
+  past task entry.
+- If `AGENTS.md`, a `docs/*` file and a skill disagree, `AGENTS.md` wins; fix the
+  loser in the same change.
+- Never revert, reformat, or delete work in a dirty tree unless explicitly asked.
 
-- Never hand-edit generated JS, CSS, or `*.asset.php` files.
-- Edit the matching JS/SCSS source, then run `npm run build` for release-quality output.
-- `npm run dev` is a watcher and writes development/unminified output; it is not a release build.
-- Do not add `node_modules`, `vendor`, or `*.map` files to git.
+## Source and build
 
-## Compatibility rules
+- **Never hand-edit compiled output**: `assets/js/swatches.js`, `assets/css/swatches.css`,
+  `admin/js/settings.js`, `admin/css/admin.css`, `*.asset.php`.
+- Edit the matching source under `assets/js/src/`, `admin/js/src/`, `assets/scss/`,
+  `admin/scss/`.
+- `npm run dev` (watcher) is the development path; `npm run build` (production) is a
+  release step run **only when the user asks**. See `AGENTS.md` §0/§1.3.
+- Do not commit `node_modules`, `vendor`, or source maps.
 
-- Maintain PHP 7.4 compatibility and WordPress 6.5+ support.
-- Require WooCommerce APIs defensively: check functions/classes where code may load before WooCommerce.
-- Preserve native WooCommerce variation selects and variation event flow.
-- Keep public hook names centralized in `src/Core/HookManager.php`.
-- Preserve theme template overrides under `beplus-advanced-swatches-for-woocommerce/`.
+## Compatibility
 
-## Security and quality rules
+- PHP **7.4+**, WordPress **6.5+**, WooCommerce required.
+- WooCommerce's native variation `<select>` and its events remain authoritative; the
+  plugin is a view layer (D-001).
+- Guard WooCommerce APIs defensively where code may load before WooCommerce.
+- Keep hook names centralized in `src/Core/HookManager.php`.
+- Preserve theme template overrides under
+  `your-theme/beplus-advanced-swatches-for-woocommerce/`.
 
-- Check capability and nonce for admin/REST mutation paths.
-- Sanitize input on receipt and escape output in HTML, URLs, attributes, and JavaScript contexts.
-- Do not use raw request data without WordPress/WooCommerce sanitization.
-- Do not reset, revert, or delete other work in a dirty tree unless explicitly asked.
+## Security and quality
 
-## Change completion rules
+- Check capability **and** nonce on every admin / REST mutation path.
+- Sanitize on input, escape on output (HTML, URL, attribute, JS contexts).
+- State limitations honestly — no test or tool unavailable is a report, not a guess.
 
-- Run relevant lint/syntax checks.
-- Run `npm run build` if changing front-end/admin JS or SCSS that ships.
-- State limitations honestly (for example, no browser test or unavailable PHPCS).
-- Update `docs/TODO.md` when resolving or discovering a tracked issue.
+## Explicitly rejected — do not "fix" these
+
+| Do not | Why |
+| --- | --- |
+| Add `index.php` silence stubs | Declined by the user (D-011). |
+| Reintroduce `filter: blur()` on out-of-stock swatches | Removed on purpose (D-015); `blur` key is dim-only. |
+| Make loop swatch clicks navigate / build a URL | Removed 2026-11-03 (D-006); in-place swap only. |
+| Load front-end assets unconditionally | Scoped by `AssetLoader` (D-012); use the filter escape hatch instead. |
+| Read the dead top-level `type`/`shape`/`override` meta keys | Removed product-wide override (Group 2). |

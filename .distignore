@@ -20,6 +20,8 @@ phpcs.xml
 webpack.config.js
 .browserslistrc
 BUILD_PLAN.md
+.opencode
+.agents
 
 # Source-only assets (compiled counterparts ship instead).
 assets/scss

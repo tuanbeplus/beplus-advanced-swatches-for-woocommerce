@@ -88,6 +88,126 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Read WooCommerce's variation payload from the form.
+	 *
+	 * WooCommerce publishes every variation (its attribute values, stock flag
+	 * and purchasability) as JSON on the form's `data-product_variations`
+	 * attribute, so cross-attribute availability can be resolved locally
+	 * without an extra request.
+	 *
+	 * @param {jQuery} $form Variations form.
+	 * @return {Array<Object>|null} Variations, or null when not available.
+	 */
+	function getVariationData( $form ) {
+		if ( ! $form || ! $form.length ) {
+			return null;
+		}
+
+		// jQuery auto-parses the JSON data attribute and caches it per element.
+		let variations = $form.data( 'product_variations' );
+
+		if ( ! Array.isArray( variations ) ) {
+			const raw = $form.attr( 'data-product_variations' );
+
+			if ( ! raw ) {
+				return null;
+			}
+
+			try {
+				const parsed = JSON.parse( raw );
+				variations = Array.isArray( parsed ) ? parsed : null;
+			} catch ( e ) {
+				return null;
+			}
+		}
+
+		return variations && variations.length ? variations : null;
+	}
+
+	/**
+	 * Collect the currently chosen value for every attribute of the form.
+	 *
+	 * @param {jQuery} $form Variations form.
+	 * @return {Object<string, string>} Attribute field name => value.
+	 */
+	function getChosenAttributes( $form ) {
+		const chosen = {};
+
+		$form.find( 'select[name^="attribute_"]:not(.bpaswc-select)' ).each( function () {
+			const $select = $( this );
+			const name = $select.data( 'attribute_name' ) || $select.attr( 'name' ) || '';
+
+			if ( name ) {
+				chosen[ String( name ) ] = String( $select.val() || '' );
+			}
+		} );
+
+		return chosen;
+	}
+
+	/**
+	 * Resolve which options of one attribute are still buyable.
+	 *
+	 * Matching follows WooCommerce's own rules: attributes other than the one
+	 * being evaluated constrain the match, an unselected attribute is ignored,
+	 * and an empty variation value means "any". On top of that the variation
+	 * must be in stock, purchasable and active, so a combination that exists
+	 * but cannot be bought is reported as unavailable too.
+	 *
+	 * @param {Array<Object>} variations Variation payload.
+	 * @param {string}        attribute  Attribute field name (attribute_pa_size).
+	 * @param {Object}        chosen     Current value per attribute field.
+	 * @return {{any: boolean, values: Object<string, boolean>}} Availability.
+	 */
+	function resolveOptionAvailability( variations, attribute, chosen ) {
+		const result = { any: false, values: {} };
+
+		variations.forEach( function ( variation ) {
+			const attributes = variation && variation.attributes ? variation.attributes : {};
+			let matches = true;
+
+			Object.keys( attributes ).forEach( function ( name ) {
+				if ( name === attribute ) {
+					return;
+				}
+
+				const wanted = chosen[ name ] || '';
+				const value = String( attributes[ name ] || '' );
+
+				// Unselected attribute or an "any value" variation: no constraint.
+				if ( '' === wanted || '' === value ) {
+					return;
+				}
+
+				if ( value !== wanted ) {
+					matches = false;
+				}
+			} );
+
+			if ( ! matches ) {
+				return;
+			}
+
+			const available =
+				variation.is_in_stock !== false &&
+				variation.is_purchasable !== false &&
+				variation.variation_is_active !== false;
+
+			const value = String( attributes[ attribute ] || '' );
+
+			// "Any value" variations cover every option of this attribute.
+			if ( '' === value ) {
+				result.any = result.any || available;
+				return;
+			}
+
+			result.values[ value ] = result.values[ value ] === true || available;
+		} );
+
+		return result;
+	}
+
+	/**
 	 * Hide the native WooCommerce elements (select dropdown, row label, and reset CTA).
 	 *
 	 * Swatches provide their own integrated label in the group header and
@@ -151,11 +271,195 @@ const $ = require( 'jquery' );
 	}
 
 	/**
-	 * Mirror WooCommerce's per-option disabled state onto swatch items.
+	 * Remember the server-rendered availability of each swatch.
 	 *
-	 * WooCommerce disables <option> elements as the shopper changes other
-	 * attributes; without this the swatches would stay clickable and could
-	 * select an unavailable combination.
+	 * The server marks swatches whose every variation is out of stock with
+	 * `--disabled` / `--out-of-stock`. WooCommerce's dropdown does *not*
+	 * disable those options, so mirroring the select state alone would clear
+	 * the classes again on page load. Snapshot the server state once and treat
+	 * it as a floor that the dropdown can only add to.
+	 *
+	 * @param {jQuery} $swatches Swatch item(s) to snapshot.
+	 */
+	function captureAvailabilitySnapshot( $swatches ) {
+		$swatches.each( function () {
+			const $swatch = $( this );
+
+			if ( typeof $swatch.attr( 'data-bpaswc-static-disabled' ) === 'undefined' ) {
+				$swatch.attr(
+					'data-bpaswc-static-disabled',
+					$swatch.hasClass( 'bpaswc-swatch-item--disabled' ) ? '1' : '0'
+				);
+			}
+
+			if ( typeof $swatch.attr( 'data-bpaswc-static-oos' ) === 'undefined' ) {
+				$swatch.attr(
+					'data-bpaswc-static-oos',
+					$swatch.hasClass( 'bpaswc-swatch-item--out-of-stock' ) ? '1' : '0'
+				);
+			}
+		} );
+	}
+
+	/**
+	 * Monotonic counter for tooltip ids created at runtime.
+	 *
+	 * @type {number}
+	 */
+	let dynamicTooltipSequence = 0;
+
+	/**
+	 * Return the tooltip element of a swatch, if any.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 * @return {jQuery} Tooltip element(s).
+	 */
+	function findTooltip( $swatch ) {
+		return $swatch.children( '.bpaswc-tooltip' );
+	}
+
+	/**
+	 * Read the swatch's tooltip text without the server availability suffix.
+	 *
+	 * The suffix is stripped once and cached on the element, so a reason applied
+	 * by the client can be removed again without accumulating suffixes.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 * @return {string} Base tooltip text (empty when the swatch has none).
+	 */
+	function tooltipBaseText( $swatch ) {
+		if ( typeof $swatch.attr( 'data-bpaswc-tooltip-base' ) === 'undefined' ) {
+			const $tip = findTooltip( $swatch );
+			let text = $tip.length ? $tip.text() : '';
+			const stock = String(
+				( data.i18n && data.i18n.outOfStock ) || ''
+			);
+
+			if ( '' !== stock ) {
+				const suffix = ' \u2013 ' + stock;
+				if ( text.slice( -suffix.length ) === suffix ) {
+					text = text.slice( 0, -suffix.length );
+				}
+			}
+
+			if ( '' === text ) {
+				return '';
+			}
+
+			$swatch.attr( 'data-bpaswc-tooltip-base', text );
+		}
+
+		return String( $swatch.attr( 'data-bpaswc-tooltip-base' ) );
+	}
+
+	/**
+	 * Read the swatch's accessible name without any client-added reason.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 * @return {string} Original `aria-label`, or an empty string.
+	 */
+	function swatchBaseLabel( $swatch ) {
+		if ( typeof $swatch.attr( 'data-bpaswc-label-base' ) === 'undefined' ) {
+			const label = String( $swatch.attr( 'aria-label' ) || '' );
+
+			if ( '' === label ) {
+				return '';
+			}
+
+			$swatch.attr( 'data-bpaswc-label-base', label );
+		}
+
+		return String( $swatch.attr( 'data-bpaswc-label-base' ) );
+	}
+
+	/**
+	 * Set (or clear) the reason shown in a swatch's tooltip.
+	 *
+	 * An unavailable-for-this-combination option never reached the server as
+	 * "out of stock", so its reason only exists in the browser. When a reason is
+	 * present the tooltip is exposed to assistive tech (`aria-describedby`);
+	 * clearing it restores the original text and decoration. A swatch without a
+	 * tooltip element falls back to its accessible name, so the reason still
+	 * reaches assistive tech when the tooltip setting is off.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 * @param {string} reason  Reason text, or an empty string to restore.
+	 */
+	function setTooltipReason( $swatch, reason ) {
+		const $tip = findTooltip( $swatch );
+
+		if ( ! $tip.length ) {
+			const label = swatchBaseLabel( $swatch );
+
+			if ( '' !== label ) {
+				$swatch.attr( 'aria-label', '' === reason ? label : label + ' \u2013 ' + reason );
+			}
+
+			return;
+		}
+
+		const base = tooltipBaseText( $swatch );
+
+		if ( '' === base ) {
+			return;
+		}
+
+		if ( '' === reason ) {
+			$tip.text( base );
+
+			if ( '1' === $swatch.attr( 'data-bpaswc-dynamic-tooltip' ) ) {
+				$swatch.removeAttr( 'aria-describedby' ).removeAttr( 'data-bpaswc-dynamic-tooltip' );
+				$tip.attr( 'aria-hidden', 'true' );
+			}
+
+			return;
+		}
+
+		$tip.text( base + ' \u2013 ' + reason );
+
+		let id = $tip.attr( 'id' );
+
+		if ( ! id ) {
+			id = 'bpaswc-tooltip-dyn-' + ( ++dynamicTooltipSequence );
+			$tip.attr( 'id', id );
+			$swatch.attr( 'data-bpaswc-dynamic-tooltip', '1' );
+		}
+
+		$tip.removeAttr( 'aria-hidden' );
+		$swatch.attr( 'aria-describedby', id );
+	}
+
+	/**
+	 * Briefly reveal a swatch's tooltip.
+	 *
+	 * Feedback for a press that cannot select anything (a combination that does
+	 * not exist). Silence reads as a broken control.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 */
+	function flashTooltip( $swatch ) {
+		if ( ! findTooltip( $swatch ).length ) {
+			return;
+		}
+
+		$swatch.addClass( 'bpaswc-swatch-item--hint' );
+		window.setTimeout( function () {
+			$swatch.removeClass( 'bpaswc-swatch-item--hint' );
+		}, 1400 );
+	}
+
+	/**
+	 * Mirror variation availability onto the swatches of a group.
+	 *
+	 * Availability has two sources:
+	 * 1. WooCommerce's dropdown — it removes options that cannot combine with
+	 *    the current selections, so a missing value also means "unavailable".
+	 * 2. The `data-product_variations` payload — WooCommerce leaves options
+	 *    enabled when the variation merely has no stock, so the payload is
+	 *    needed to dim combinations that exist but cannot be bought.
+	 *
+	 * Server-rendered disabled/out-of-stock state is never cleared: it is the
+	 * baseline captured on load (see `captureAvailabilitySnapshot()`).
 	 *
 	 * @param {jQuery} $groups Swatch group(s) to refresh.
 	 */
@@ -167,47 +471,93 @@ const $ = require( 'jquery' );
 				return;
 			}
 
+			const $form = $group.closest( '.variations_form' );
 			const $select = findNativeSelect( $group, String( attribute ) );
 			if ( ! $select.length ) {
 				return;
 			}
 
-			const availability = {};
+			const field = String( attribute ).indexOf( 'attribute_' ) === 0
+				? String( attribute )
+				: 'attribute_' + String( attribute );
+
+			// 1. Options the native dropdown still offers.
+			const offered = {};
 			$select.find( 'option' ).each( function () {
 				const value = String( $( this ).val() );
 				if ( '' !== value ) {
-					availability[ value ] = ! $( this ).prop( 'disabled' );
+					offered[ value ] = ! $( this ).prop( 'disabled' );
 				}
 			} );
+
+			// 2. Options allowed by the variation payload for the other groups'
+			//    current selections (includes stock/purchasability).
+			const variations = getVariationData( $form );
+			const resolved = variations
+				? resolveOptionAvailability( variations, field, getChosenAttributes( $form ) )
+				: null;
+
+			const isAvailable = function ( value ) {
+				if ( resolved && resolved.any ) {
+					return true;
+				}
+
+				if ( resolved ) {
+					return Object.prototype.hasOwnProperty.call( resolved.values, value )
+						? resolved.values[ value ] === true
+						: false;
+				}
+
+				// No payload (e.g. AJAX-loaded variations): fall back to the
+				// dropdown's own state; a value without an option is unavailable.
+				return Object.prototype.hasOwnProperty.call( offered, value ) && offered[ value ];
+			};
 
 			// Mirror availability onto an enhanced <select> (select swatch type).
 			$group.find( '.bpaswc-select option' ).each( function () {
 				const value = String( $( this ).val() );
-				if ( '' === value || ! Object.prototype.hasOwnProperty.call( availability, value ) ) {
+				if ( '' === value ) {
 					return;
 				}
-				$( this ).prop( 'disabled', ! availability[ value ] );
+				$( this ).prop( 'disabled', ! isAvailable( value ) );
 			} );
 
 			$group.find( '.bpaswc-swatch-item' ).each( function () {
 				const $swatch = $( this );
 				const value = String( $swatch.data( 'value' ) );
-				if ( ! Object.prototype.hasOwnProperty.call( availability, value ) ) {
-					return;
+
+				captureAvailabilitySnapshot( $swatch );
+
+				const staticDisabled = '1' === $swatch.attr( 'data-bpaswc-static-disabled' );
+				const staticOos = '1' === $swatch.attr( 'data-bpaswc-static-oos' );
+				const available = isAvailable( value );
+				const disabled = staticDisabled || ! available;
+
+				// Unavailable swatches stay focusable so shoppers can inspect
+				// them (tooltip). A swatch WooCommerce still offers in the
+				// dropdown is *selectable* even when it is out of stock: the
+				// selection is delegated to WooCommerce, which then reports
+				// "out of stock" — that is the native dropdown's behaviour and
+				// what D-019 restores.
+				const selectable =
+					Object.prototype.hasOwnProperty.call( offered, value ) && offered[ value ] === true;
+
+				// The server already labelled genuinely out-of-stock options;
+				// only a combination resolved in the browser needs a reason.
+				// Leaving the server markup untouched keeps its suffix and its
+				// `aria-describedby` intact.
+				if ( ! staticOos ) {
+					setTooltipReason(
+						$swatch,
+						available ? '' : String( ( data.i18n && data.i18n.unavailable ) || '' )
+					);
 				}
 
-				const available = availability[ value ];
 				$swatch
-					.toggleClass( 'bpaswc-swatch-item--disabled', ! available )
-					.toggleClass( 'bpaswc-swatch-item--out-of-stock', ! available )
-					.attr( 'aria-disabled', available ? null : 'true' )
-					.attr( 'tabindex', available ? '0' : '-1' );
-
-				if ( ! available ) {
-					$swatch
-						.removeClass( 'bpaswc-swatch-item--selected' )
-						.attr( 'aria-pressed', 'false' );
-				}
+					.toggleClass( 'bpaswc-swatch-item--disabled', disabled )
+					.toggleClass( 'bpaswc-swatch-item--out-of-stock', staticOos )
+					.attr( 'aria-disabled', selectable ? null : 'true' )
+					.attr( 'tabindex', '0' );
 			} );
 		} );
 	}
@@ -309,9 +659,7 @@ const $ = require( 'jquery' );
 			$group.find( '.bpaswc-swatch-item' ).each( function () {
 				const $swatch = $( this );
 				const isSelected =
-					'' !== value &&
-					! $swatch.hasClass( 'bpaswc-swatch-item--disabled' ) &&
-					String( $swatch.data( 'value' ) ) === value;
+					'' !== value && String( $swatch.data( 'value' ) ) === value;
 
 				$swatch
 					.toggleClass( 'bpaswc-swatch-item--selected', isSelected )
@@ -340,13 +688,13 @@ const $ = require( 'jquery' );
 		init: function () {
 			$( document ).on(
 				'click.bpaswc',
-				'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
+				'.bpaswc-swatch-item',
 				this.onClick.bind( this )
 			);
 
 			$( document ).on(
 				'keydown.bpaswc',
-				'.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)',
+				'.bpaswc-swatch-item',
 				this.onKeydown.bind( this )
 			);
 
@@ -365,6 +713,13 @@ const $ = require( 'jquery' );
 					.removeAttr( 'aria-pressed' )
 					.attr( 'tabindex', '-1' );
 			} );
+
+			// Loop cards have no form state, so `syncAvailability()` never runs
+			// for them and their server-rendered disabled items stay
+			// `tabindex="-1"`. Make them focusable so keyboard and touch
+			// shoppers can still read the tooltip; they stay non-selectable and
+			// keep `aria-disabled="true"` (D-019).
+			$( '.bpaswc-loop-swatches .bpaswc-swatch-item--disabled' ).attr( 'tabindex', '0' );
 
 			// Hide native WooCommerce controls for every rendered swatch group.
 			this.hideNativeElements();
@@ -441,6 +796,30 @@ const $ = require( 'jquery' );
 			const $group = $swatch.closest( '.bpaswc-swatch-group' );
 			const attribute = $group.data( 'attribute' );
 			const value = $swatch.data( 'value' );
+
+			// Unavailable swatches stay clickable for inspection (tooltip), but
+			// a value WooCommerce no longer offers — a combination that does
+			// not exist — must not be pushed into the native select. Loop /
+			// block instances have no native select at all, so only the
+			// single-product form can upgrade a disabled swatch to selectable.
+			if ( $swatch.hasClass( 'bpaswc-swatch-item--disabled' ) ) {
+				const $select = findNativeSelect( $group, String( attribute ) );
+
+				if ( ! $select.length ) {
+					return;
+				}
+
+				const offered = $select.find( 'option' ).filter( function () {
+					return String( this.value ) === String( value ) && ! this.disabled;
+				} );
+
+				if ( ! offered.length ) {
+					// Nothing can be selected, so explain it instead of acting
+					// like a broken control (D-019).
+					flashTooltip( $swatch );
+					return;
+				}
+			}
 
 			// Material Design 3 press feedback.
 			ensureStateLayer( $swatch );

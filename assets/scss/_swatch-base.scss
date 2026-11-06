@@ -78,6 +78,21 @@
 	}
 }
 
+// Shape override classes. Every item always carries one of these; the
+// resolved shape is the product override, then the attribute option, then the
+// global setting. Without these rules the per-attribute shape had no effect.
+.bpaswc-swatch-item--round {
+	@include bpaswc-shape-style('round');
+}
+
+.bpaswc-swatch-item--square {
+	@include bpaswc-shape-style('square');
+}
+
+.bpaswc-swatch-item--rounded {
+	@include bpaswc-shape-style('rounded');
+}
+
 // Display-only previews (Product Swatches block, [beplus_product_swatches]
 // shortcode) are static: no hover/press affordance and no pointer interaction.
 .bpaswc-swatches--display-only {

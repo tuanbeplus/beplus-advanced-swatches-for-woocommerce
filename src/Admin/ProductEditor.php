@@ -9,6 +9,7 @@
 namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+use BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -132,6 +133,9 @@ class ProductEditor extends AbstractModule {
 						$current_type  = $saved_attr['type'] ?? 'default';
 						$current_shape = $saved_attr['shape'] ?? 'default';
 						$current_size  = absint( $saved_attr['size'] ?? 0 );
+						$attr_layout   = $attr_obj->is_taxonomy()
+							? AttributeConfig::get_multicolor_layout_for_taxonomy( $attr_name )
+							: ColorPattern::normalize_layout( (string) ( $settings['multicolor_layout'] ?? ColorPattern::DEFAULT_LAYOUT ) );
 
 						// Loop visibility: product override wins, otherwise inherit
 						// the attribute (taxonomy) setting, defaulting to visible.
@@ -151,7 +155,7 @@ class ProductEditor extends AbstractModule {
 						if ( 'default' === $effective_type ) {
 							$effective_type = (string) ( $settings['swatch_default_type'] ?? 'select' );
 						}
-						if ( ! in_array( $effective_type, array( 'image', 'color', 'button', 'select' ), true ) ) {
+						if ( ! in_array( $effective_type, array( 'image', 'color', 'multicolor', 'button', 'select' ), true ) ) {
 							$effective_type = 'select';
 						}
 
@@ -191,6 +195,7 @@ class ProductEditor extends AbstractModule {
 										<option value="default" <?php selected( 'default', $current_type ); ?>><?php echo esc_html__( 'Inherit Default', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 										<option value="image" <?php selected( 'image', $current_type ); ?>><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 										<option value="color" <?php selected( 'color', $current_type ); ?>><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+										<option value="multicolor" <?php selected( 'multicolor', $current_type ); ?>><?php echo esc_html__( 'Multi-Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 										<option value="button" <?php selected( 'button', $current_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 										<option value="select" <?php selected( 'select', $current_type ); ?>><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 									</select>
@@ -222,6 +227,7 @@ class ProductEditor extends AbstractModule {
 											<th><?php echo esc_html__( 'Option / Value', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 											<th class="bpaswc-col bpaswc-col--image"><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 											<th class="bpaswc-col bpaswc-col--color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+											<th class="bpaswc-col bpaswc-col--multicolor"><?php echo esc_html__( 'Swatch Colors', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 										</tr>
 									</thead>
 									<tbody>
@@ -232,6 +238,9 @@ class ProductEditor extends AbstractModule {
 											$image_id  = absint( $term_data['image_id'] ?? 0 );
 											$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : ( $term_data['image_url'] ?? '' );
 											$color     = $term_data['color'] ?? '';
+											$colors    = ColorPattern::normalize_colors( $term_data['colors'] ?? array() );
+											$base      = ! empty( $colors ) ? $colors[0] : '';
+											$gradient  = count( $colors ) > 1 ? ColorPattern::build( $colors, $attr_layout ) : '';
 											?>
 											<tr>
 												<td class="bpaswc-term-name">
@@ -259,6 +268,12 @@ class ProductEditor extends AbstractModule {
 												</td>
 												<td class="bpaswc-col bpaswc-col--color">
 													<input type="text" class="bpaswc-color-picker" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][color]" value="<?php echo esc_attr( $color ); ?>" data-default-color="">
+												</td>
+												<td class="bpaswc-col bpaswc-col--multicolor">
+													<div class="bpaswc-multicolor-cell">
+														<input type="text" class="regular-text bpaswc-multicolor-input" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][colors]" value="<?php echo esc_attr( implode( ', ', $colors ) ); ?>" placeholder="#ff0000, #00ff00, #0000ff">
+														<span class="bpaswc-multicolor-preview" style="background-color:<?php echo esc_attr( $base ); ?>; background-image:<?php echo esc_attr( $gradient ); ?>;" aria-hidden="true"></span>
+													</div>
 												</td>
 											</tr>
 										<?php endforeach; ?>
@@ -330,7 +345,7 @@ class ProductEditor extends AbstractModule {
 	 * @return array<string, mixed> Saved config array (empty when the config was cleared).
 	 */
 	public function persist_swatch_config( int $product_id, array $raw_attrs ): array {
-		$valid_types  = array( 'default', 'color', 'image', 'button', 'select' );
+		$valid_types  = array( 'default', 'color', 'multicolor', 'image', 'button', 'select' );
 		$valid_shapes = array( 'default', 'round', 'square', 'rounded' );
 
 		$attributes_data = array();
@@ -370,6 +385,8 @@ class ProductEditor extends AbstractModule {
 						$slug_clean = sanitize_text_field( (string) $term_slug );
 						$raw_color  = isset( $term_payload['color'] ) && is_string( $term_payload['color'] ) ? $term_payload['color'] : '';
 						$color      = sanitize_hex_color( $raw_color ) ?: '';
+						$raw_colors = $term_payload['colors'] ?? array();
+						$colors     = ColorPattern::normalize_colors( is_array( $raw_colors ) || is_string( $raw_colors ) ? $raw_colors : array() );
 						$image_id   = isset( $term_payload['image_id'] ) ? absint( $term_payload['image_id'] ) : 0;
 						$image_url  = isset( $term_payload['image_url'] ) ? esc_url_raw( (string) $term_payload['image_url'] ) : '';
 
@@ -377,6 +394,7 @@ class ProductEditor extends AbstractModule {
 							'image_id'  => $image_id,
 							'image_url' => $image_url,
 							'color'     => $color,
+							'colors'    => $colors,
 						);
 					}
 				}

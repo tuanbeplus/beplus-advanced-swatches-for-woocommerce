@@ -29,7 +29,12 @@ class Tooltip {
 	 * @return string Escaped HTML (empty string when disabled).
 	 */
 	public static function render( array $term_data, array $settings, string $id = '' ): string {
-		if ( empty( $settings['tooltip_enabled'] ) ) {
+		$visible = ! empty( $settings['tooltip_enabled'] );
+
+		// With the visible tooltip switched off there is nothing to show —
+		// unless the tooltip is referenced by `aria-describedby` (an unavailable
+		// swatch explaining why), in which case it is rendered visually hidden.
+		if ( ! $visible && '' === $id ) {
 			return '';
 		}
 
@@ -41,21 +46,26 @@ class Tooltip {
 		}
 
 		$position = ( isset( $settings['tooltip_position'] ) && 'bottom' === $settings['tooltip_position'] ) ? 'bottom' : 'top';
+		$classes  = 'bpaswc-tooltip bpaswc-tooltip--' . $position;
+
+		if ( ! $visible ) {
+			$classes .= ' bpaswc-tooltip--sr';
+		}
 
 		if ( '' !== $id ) {
 			// A real, referenced tooltip: keep it in the accessibility tree so
 			// aria-describedby can announce it.
 			$html = sprintf(
-				'<span id="%s" class="bpaswc-tooltip bpaswc-tooltip--%s" role="tooltip">%s</span>',
+				'<span id="%s" class="%s" role="tooltip">%s</span>',
 				esc_attr( $id ),
-				esc_attr( $position ),
+				esc_attr( $classes ),
 				esc_html( $text )
 			);
 		} else {
 			// Decorative duplicate of the swatch name: hide from assistive tech.
 			$html = sprintf(
-				'<span class="bpaswc-tooltip bpaswc-tooltip--%s" role="tooltip" aria-hidden="true">%s</span>',
-				esc_attr( $position ),
+				'<span class="%s" role="tooltip" aria-hidden="true">%s</span>',
+				esc_attr( $classes ),
 				esc_html( $text )
 			);
 		}

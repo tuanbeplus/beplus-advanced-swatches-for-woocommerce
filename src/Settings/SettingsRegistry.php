@@ -9,6 +9,7 @@
 namespace BeplusAdvancedSwatchesForWoocommerce\Settings;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+use BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,8 +38,8 @@ class SettingsRegistry extends AbstractModule {
 	public function add_settings_page(): void {
 		add_submenu_page(
 			'woocommerce',
-			__( 'Advanced Swatches', 'beplus-advanced-swatches-for-woocommerce' ),
-			__( 'Advanced Swatches', 'beplus-advanced-swatches-for-woocommerce' ),
+			__( 'Swatches Settings', 'beplus-advanced-swatches-for-woocommerce' ),
+			__( 'Swatches Settings', 'beplus-advanced-swatches-for-woocommerce' ),
 			'manage_woocommerce',
 			'beplus-advanced-swatches-for-woocommerce',
 			array( $this, 'render_settings_page' )
@@ -74,6 +75,7 @@ class SettingsRegistry extends AbstractModule {
 		return array(
 			// General Tab.
 			'swatch_default_type'   => 'select',
+			'multicolor_layout'     => ColorPattern::DEFAULT_LAYOUT,
 			'swatch_width'          => 36,
 			'swatch_height'         => 36,
 			'swatch_shape'          => 'round',
@@ -170,10 +172,16 @@ class SettingsRegistry extends AbstractModule {
 		$output   = array();
 
 		// Swatch default type.
-		$valid_types = array( 'select', 'color', 'image', 'button' );
+		$valid_types = array( 'select', 'color', 'multicolor', 'image', 'button' );
 		$output['swatch_default_type'] = in_array( $input['swatch_default_type'] ?? '', $valid_types, true )
 			? $input['swatch_default_type']
 			: $defaults['swatch_default_type'];
+
+		// Default multi-color layout.
+		$layout = isset( $input['multicolor_layout'] ) ? sanitize_key( (string) $input['multicolor_layout'] ) : '';
+		$output['multicolor_layout'] = array_key_exists( $layout, ColorPattern::layouts() )
+			? $layout
+			: $defaults['multicolor_layout'];
 
 		// Swatch width & height (px).
 		$width  = absint( $input['swatch_width'] ?? $defaults['swatch_width'] );
@@ -344,7 +352,7 @@ class SettingsRegistry extends AbstractModule {
 		<div class="wrap bpaswc-settings">
 			<div class="bpaswc-settings__header" style="background-image:url(<?php echo esc_url( BEPLUS_ADVANCED_SWATCHES_FOR_WOOCOMMERCE_PLUGIN_URL . 'assets/img/swatches-banner.webp' ); ?>);">
 				<div class="bpaswc-settings__title-group">
-					<h1 class="bpaswc-settings__title"><?php echo esc_html__( 'Advanced Swatches Settings', 'beplus-advanced-swatches-for-woocommerce' ); ?></h1>
+					<h1 class="bpaswc-settings__title"><?php echo esc_html__( 'Swatches Settings', 'beplus-advanced-swatches-for-woocommerce' ); ?></h1>
 					<p class="bpaswc-settings__subtitle">
 						<?php echo esc_html__( 'Configure visually appealing variation swatches for single product pages and catalog loops.', 'beplus-advanced-swatches-for-woocommerce' ); ?>
 					</p>
@@ -413,6 +421,7 @@ class SettingsRegistry extends AbstractModule {
 	 */
 	private function render_general_appearance_card( array $settings ): void {
 		$default_type  = $settings['swatch_default_type'] ?? 'select';
+		$multicolor_layout = ColorPattern::normalize_layout( (string) ( $settings['multicolor_layout'] ?? ColorPattern::DEFAULT_LAYOUT ) );
 		$width         = absint( $settings['swatch_width'] ?? 36 );
 		$height        = absint( $settings['swatch_height'] ?? 36 );
 		$shape         = $settings['swatch_shape'] ?? 'round';
@@ -434,10 +443,24 @@ class SettingsRegistry extends AbstractModule {
 							<select id="bpaswc-default-type" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[swatch_default_type]">
 								<option value="select" <?php selected( 'select', $default_type ); ?>><?php echo esc_html__( 'Select Dropdown (WooCommerce default)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 								<option value="color" <?php selected( 'color', $default_type ); ?>><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+								<option value="multicolor" <?php selected( 'multicolor', $default_type ); ?>><?php echo esc_html__( 'Multi-Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 								<option value="image" <?php selected( 'image', $default_type ); ?>><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 								<option value="button" <?php selected( 'button', $default_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 							</select>
 							<p class="description"><?php echo esc_html__( 'Used when an individual attribute does not have an explicit swatch type set.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row">
+							<label for="bpaswc-multicolor-layout"><?php echo esc_html__( 'Multi-Color Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+						</th>
+						<td>
+							<select id="bpaswc-multicolor-layout" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[multicolor_layout]">
+								<?php foreach ( ColorPattern::layouts() as $layout_slug => $layout_label ) : ?>
+									<option value="<?php echo esc_attr( $layout_slug ); ?>" <?php selected( $layout_slug, $multicolor_layout ); ?>><?php echo esc_html( $layout_label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php echo esc_html__( 'Default arrangement for Multi-Color swatches. An individual attribute can override it; custom product attributes use this value.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -547,7 +570,7 @@ class SettingsRegistry extends AbstractModule {
 						</th>
 						<td>
 							<input type="text" class="bpaswc-color-picker" id="bpaswc-tooltip-bg" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[tooltip_bg_color]" value="<?php echo esc_attr( $tooltip_bg ); ?>" data-default-color="#333333">
-							<code><?php echo esc_html( $tooltip_bg ); ?></code>
+							<code style="position: relative;bottom: -8px;"><?php echo esc_html( $tooltip_bg ); ?></code>
 						</td>
 					</tr>
 					<tr class="bpaswc-tooltip-field" style="<?php echo $tooltip_enabled ? '' : 'display:none;'; ?>">
@@ -556,7 +579,7 @@ class SettingsRegistry extends AbstractModule {
 						</th>
 						<td>
 							<input type="text" class="bpaswc-color-picker" id="bpaswc-tooltip-text" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[tooltip_text_color]" value="<?php echo esc_attr( $tooltip_text ); ?>" data-default-color="#FFFFFF">
-							<code><?php echo esc_html( $tooltip_text ); ?></code>
+							<code style="position: relative;bottom: -8px;"><?php echo esc_html( $tooltip_text ); ?></code>
 						</td>
 					</tr>
 				</tbody>
@@ -623,7 +646,7 @@ class SettingsRegistry extends AbstractModule {
 						<td>
 							<select id="bpaswc-oos-style" name="<?php echo esc_attr( self::OPTION_KEY ); ?>[out_of_stock_style]">
 								<option value="cross" <?php selected( 'cross', $oos_style ); ?>><?php echo esc_html__( 'Cross-out line (diagonal strike-through)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
-								<option value="blur" <?php selected( 'blur', $oos_style ); ?>><?php echo esc_html__( 'Blur & dim opacity', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+								<option value="blur" <?php selected( 'blur', $oos_style ); ?>><?php echo esc_html__( 'Dim opacity only', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 								<option value="hide" <?php selected( 'hide', $oos_style ); ?>><?php echo esc_html__( 'Hide completely', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 								<option value="none" <?php selected( 'none', $oos_style ); ?>><?php echo esc_html__( 'None (keep normal appearance)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 							</select>

@@ -8,6 +8,8 @@
 
 namespace BeplusAdvancedSwatchesForWoocommerce\Core;
 
+use BeplusAdvancedSwatchesForWoocommerce\Admin\SwatchOverview;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -212,6 +214,7 @@ class AssetLoader extends AbstractModule {
 				'clear'        => __( 'Clear', 'beplus-advanced-swatches-for-woocommerce' ),
 				'moreCount'    => isset( $settings['loop_more_text'] ) ? (string) $settings['loop_more_text'] : '+{count} more',
 				'outOfStock'   => __( 'Out of stock', 'beplus-advanced-swatches-for-woocommerce' ),
+				'unavailable'  => __( 'Unavailable with this selection', 'beplus-advanced-swatches-for-woocommerce' ),
 				'selectOption' => __( 'Choose an option', 'beplus-advanced-swatches-for-woocommerce' ),
 			),
 		);
@@ -231,10 +234,11 @@ class AssetLoader extends AbstractModule {
 		}
 
 		$is_settings_page = false !== strpos( $hook_suffix, 'beplus-advanced-swatches-for-woocommerce' );
+		$is_overview_page = 'woocommerce_page_' . SwatchOverview::PAGE_SLUG === $hook_suffix;
 		$is_term_page     = in_array( $hook_suffix, array( 'edit-tags.php', 'term.php' ), true ) && 0 === strpos( $taxonomy, 'pa_' );
 		$is_product_page  = in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && $screen && 'product' === $screen->post_type;
 
-		$should_load = $is_settings_page || $is_term_page || $is_product_page;
+		$should_load = $is_settings_page || $is_overview_page || $is_term_page || $is_product_page;
 
 		/**
 		 * Filter whether the admin assets should load on the current screen.

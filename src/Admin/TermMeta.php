@@ -9,6 +9,7 @@
 namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
+use BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -17,6 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class TermMeta extends AbstractModule {
 
 	public const META_COLOR   = 'bpaswc_color';
+	public const META_COLORS  = 'bpaswc_colors';
 	public const META_IMAGE   = 'bpaswc_image';
 	public const META_TOOLTIP = 'bpaswc_tooltip';
 
@@ -75,6 +77,23 @@ class TermMeta extends AbstractModule {
 		</div>
 		<?php endif; ?>
 
+		<?php if ( $fields['colors'] ) : ?>
+		<div class="form-field bpaswc-term-field bpaswc-term-field--colors">
+			<label><?php echo esc_html__( 'Swatch Colors', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<div class="bpaswc-colors-repeater" data-min="<?php echo esc_attr( (string) ColorPattern::MIN_COLORS ); ?>" data-max="<?php echo esc_attr( (string) ColorPattern::MAX_COLORS ); ?>">
+				<?php $this->render_color_rows( array() ); ?>
+				<template class="bpaswc-color-row-template">
+					<div class="bpaswc-color-row">
+						<input type="text" class="bpaswc-color-picker" name="<?php echo esc_attr( self::META_COLORS ); ?>[]" value="#000000" data-default-color="">
+						<button type="button" class="button-link bpaswc-remove-color"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+					</div>
+				</template>
+			</div>
+			<p><button type="button" class="button bpaswc-add-color"><?php echo esc_html__( '+ Add color', 'beplus-advanced-swatches-for-woocommerce' ); ?></button></p>
+			<p class="description"><?php echo esc_html__( 'Used by Multi-Color swatch type. Add 2–5 colors; each one becomes a stripe (or dot) in the chosen layout.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+		<?php endif; ?>
+
 		<?php if ( $fields['image'] ) : ?>
 		<div class="form-field bpaswc-term-field bpaswc-term-field--image">
 			<label><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
@@ -84,7 +103,7 @@ class TermMeta extends AbstractModule {
 					<img src="" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
 					<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 				</div>
-				<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+				<button type="button" class="button bpaswc-upload-image-btn" style="margin-bottom:8px;"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 			</div>
 			<p class="description"><?php echo esc_html__( 'Used by Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
@@ -110,6 +129,7 @@ class TermMeta extends AbstractModule {
 	public function render_edit_form_fields( \WP_Term $term, string $taxonomy ): void {
 		$fields    = $this->get_field_visibility( $taxonomy );
 		$color     = get_term_meta( $term->term_id, self::META_COLOR, true ) ?: '#000000';
+		$colors    = ColorPattern::normalize_colors( get_term_meta( $term->term_id, self::META_COLORS, true ) );
 		$image_id  = absint( get_term_meta( $term->term_id, self::META_IMAGE, true ) );
 		$tooltip   = get_term_meta( $term->term_id, self::META_TOOLTIP, true ) ?: '';
 		$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
@@ -135,6 +155,27 @@ class TermMeta extends AbstractModule {
 		</tr>
 		<?php endif; ?>
 
+		<?php if ( $fields['colors'] ) : ?>
+		<tr class="form-field bpaswc-term-field bpaswc-term-field--colors">
+			<th scope="row">
+				<label><?php echo esc_html__( 'Swatch Colors', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<div class="bpaswc-colors-repeater" data-min="<?php echo esc_attr( (string) ColorPattern::MIN_COLORS ); ?>" data-max="<?php echo esc_attr( (string) ColorPattern::MAX_COLORS ); ?>">
+					<?php $this->render_color_rows( $colors ); ?>
+					<template class="bpaswc-color-row-template">
+						<div class="bpaswc-color-row">
+							<input type="text" class="bpaswc-color-picker" name="<?php echo esc_attr( self::META_COLORS ); ?>[]" value="#000000" data-default-color="">
+							<button type="button" class="button-link bpaswc-remove-color"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+						</div>
+					</template>
+				</div>
+				<p><button type="button" class="button bpaswc-add-color"><?php echo esc_html__( '+ Add color', 'beplus-advanced-swatches-for-woocommerce' ); ?></button></p>
+				<p class="description"><?php echo esc_html__( 'Used by Multi-Color swatch type. Add 2–5 colors; each one becomes a stripe (or dot) in the chosen layout.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+		<?php endif; ?>
+
 		<?php if ( $fields['image'] ) : ?>
 		<tr class="form-field bpaswc-term-field bpaswc-term-field--image">
 			<th scope="row">
@@ -147,7 +188,7 @@ class TermMeta extends AbstractModule {
 						<img src="<?php echo esc_url( $image_url ); ?>" alt="" style="max-width:48px; max-height:48px; border:1px solid #ddd; border-radius:4px; vertical-align:middle;">
 						<button type="button" class="button bpaswc-remove-image-btn" style="vertical-align:middle; margin-left:6px;"><?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 					</div>
-					<button type="button" class="button bpaswc-upload-image-btn"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
+					<button type="button" class="button bpaswc-upload-image-btn" style="margin-bottom:8px;"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 				</div>
 				<p class="description"><?php echo esc_html__( 'Used by Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
@@ -166,6 +207,32 @@ class TermMeta extends AbstractModule {
 		</tr>
 		<?php endif; ?>
 		<?php
+	}
+
+	/**
+	 * Render one color-picker row per saved color.
+	 *
+	 * When no colors are stored, two empty rows are shown so the admin can
+	 * immediately enter a pattern without clicking "Add color".
+	 *
+	 * @param array<int, string> $colors Saved color list.
+	 * @return void
+	 */
+	private function render_color_rows( array $colors ): void {
+		$colors = ColorPattern::normalize_colors( $colors );
+
+		if ( count( $colors ) < ColorPattern::MIN_COLORS ) {
+			$colors = array_fill( 0, ColorPattern::MIN_COLORS, '#000000' );
+		}
+
+		foreach ( $colors as $color ) {
+			printf(
+				'<div class="bpaswc-color-row"><input type="text" class="bpaswc-color-picker" name="%1$s[]" value="%2$s" data-default-color=""><button type="button" class="button-link bpaswc-remove-color">%3$s</button></div>',
+				esc_attr( self::META_COLORS ),
+				esc_attr( $color ),
+				esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' )
+			);
+		}
 	}
 
 	/**
@@ -189,6 +256,17 @@ class TermMeta extends AbstractModule {
 				update_term_meta( $term_id, self::META_COLOR, $color );
 			} else {
 				delete_term_meta( $term_id, self::META_COLOR );
+			}
+		}
+
+		if ( isset( $_POST[ self::META_COLORS ] ) ) {
+			$raw_colors = wp_unslash( $_POST[ self::META_COLORS ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized per color by ColorPattern.
+			$colors     = ColorPattern::normalize_colors( is_array( $raw_colors ) ? $raw_colors : array() );
+
+			if ( ! empty( $colors ) ) {
+				update_term_meta( $term_id, self::META_COLORS, $colors );
+			} else {
+				delete_term_meta( $term_id, self::META_COLORS );
 			}
 		}
 
@@ -243,18 +321,54 @@ class TermMeta extends AbstractModule {
 
 		$term = get_term( $term_id );
 		$type = ( $term instanceof \WP_Term ) ? $this->get_taxonomy_swatch_type( $term->taxonomy ) : 'select';
+		$layout = ( $term instanceof \WP_Term )
+			? AttributeConfig::get_multicolor_layout_for_taxonomy( $term->taxonomy )
+			: ColorPattern::DEFAULT_LAYOUT;
 
-		$color    = get_term_meta( $term_id, self::META_COLOR, true );
-		$image_id = absint( get_term_meta( $term_id, self::META_IMAGE, true ) );
+		return self::render_preview(
+			$type,
+			$term instanceof \WP_Term ? $term->name : '',
+			(string) get_term_meta( $term_id, self::META_COLOR, true ),
+			absint( get_term_meta( $term_id, self::META_IMAGE, true ) ),
+			ColorPattern::normalize_colors( get_term_meta( $term_id, self::META_COLORS, true ) ),
+			$layout
+		);
+	}
 
-		$output = '<div style="display:flex; align-items:center; gap:8px;">';
+	/**
+	 * Render a swatch preview cell.
+	 *
+	 * Shared by the attribute-term list column and the read-only Swatch
+	 * Overview screen, so both always show the same visual.
+	 *
+	 * @param string             $type     Resolved swatch type.
+	 * @param string             $name     Term name (used by the button/label type).
+	 * @param string             $color    Hex color, if any.
+	 * @param int                $image_id Attachment id, if any.
+	 * @param array<int, string> $colors   Multi-color list, if any.
+	 * @param string             $layout   Multi-color layout slug.
+	 * @return string Escaped HTML.
+	 */
+	public static function render_preview( string $type, string $name, string $color, int $image_id, array $colors = array(), string $layout = ColorPattern::DEFAULT_LAYOUT ): string {
+		$output = '<div class="bpaswc-preview" style="display:flex; align-items:center; gap:8px;">';
 
-		if ( 'color' === $type && $color ) {
+		if ( 'color' === $type && '' !== $color ) {
 			$output .= sprintf(
 				'<span title="%1$s" style="display:inline-block; width:22px; height:22px; border-radius:50%%; background-color:%1$s; border:1px solid #ccc;"></span>',
 				esc_attr( $color )
 			);
-		} elseif ( 'image' === $type && $image_id ) {
+		} elseif ( 'multicolor' === $type && ! empty( $colors ) ) {
+			$colors = ColorPattern::normalize_colors( $colors );
+			$base   = (string) reset( $colors );
+			$image  = count( $colors ) > 1 ? ColorPattern::build( $colors, $layout ) : '';
+
+			$output .= sprintf(
+				'<span title="%1$s" style="display:inline-block; width:22px; height:22px; border-radius:50%%; background-color:%2$s; background-image:%3$s; border:1px solid #ccc;"></span>',
+				esc_attr( implode( ', ', $colors ) ),
+				esc_attr( $base ),
+				esc_attr( $image )
+			);
+		} elseif ( 'image' === $type && $image_id > 0 ) {
 			$img_url = wp_get_attachment_image_url( $image_id, 'thumbnail' );
 			if ( $img_url ) {
 				$output .= sprintf(
@@ -262,10 +376,10 @@ class TermMeta extends AbstractModule {
 					esc_url( $img_url )
 				);
 			}
-		} elseif ( 'button' === $type && $term instanceof \WP_Term ) {
+		} elseif ( 'button' === $type && '' !== $name ) {
 			$output .= sprintf(
 				'<span style="display:inline-block; padding:2px 8px; border:1px solid #ccc; border-radius:3px; font-size:12px;">%s</span>',
-				esc_html( $term->name )
+				esc_html( $name )
 			);
 		} else {
 			$output .= '<span style="color:#999;">—</span>';
@@ -288,25 +402,27 @@ class TermMeta extends AbstractModule {
 	 * switched back later.
 	 *
 	 * @param string $taxonomy Taxonomy name (e.g. 'pa_size').
-	 * @return array{type:string, label:string, color:bool, image:bool, tooltip:bool}
+	 * @return array{type:string, label:string, color:bool, colors:bool, image:bool, tooltip:bool}
 	 */
 	private function get_field_visibility( string $taxonomy ): array {
 		$type = $this->get_taxonomy_swatch_type( $taxonomy );
 
 		$labels = array(
-			'color'  => __( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
-			'image'  => __( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
-			'button' => __( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ),
-			'select' => __( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ),
+			'color'      => __( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
+			'multicolor' => __( 'Multi-Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
+			'image'      => __( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ),
+			'button'     => __( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ),
+			'select'     => __( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ),
 		);
 
 		return array(
 			'type'    => $type,
 			'label'   => isset( $labels[ $type ] ) ? $labels[ $type ] : $type,
 			'color'   => 'color' === $type,
+			'colors'  => 'multicolor' === $type,
 			'image'   => 'image' === $type,
-			// Tooltips render on color, image, and button swatches only.
-			'tooltip' => in_array( $type, array( 'color', 'image', 'button' ), true ),
+			// Tooltips render on color, multi-color, image, and button swatches only.
+			'tooltip' => in_array( $type, array( 'color', 'multicolor', 'image', 'button' ), true ),
 		);
 	}
 
@@ -330,12 +446,12 @@ class TermMeta extends AbstractModule {
 	 * Uses the attribute's own type, then the global default.
 	 *
 	 * @param string $taxonomy Taxonomy name, e.g. pa_color.
-	 * @return string color|image|button|select
+	 * @return string color|multicolor|image|button|select
 	 */
 	private function get_taxonomy_swatch_type( string $taxonomy ): string {
 		$type = AttributeConfig::get_swatch_type_for_taxonomy( $taxonomy );
 
-		return in_array( $type, array( 'color', 'image', 'button', 'select' ), true ) ? $type : 'select';
+		return in_array( $type, array( 'color', 'multicolor', 'image', 'button', 'select' ), true ) ? $type : 'select';
 	}
 
 }

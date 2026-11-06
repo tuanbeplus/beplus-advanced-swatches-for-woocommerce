@@ -126,6 +126,34 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	}
 
 	/**
+	 * The text a swatch's tooltip should display.
+	 *
+	 * Unavailable options get an availability suffix so a shopper who hovers a
+	 * dimmed swatch learns *why* it cannot be bought (D-019). The suffix also
+	 * makes the tooltip differ from the accessible name, so it is referenced
+	 * via `aria-describedby` instead of being treated as decorative.
+	 *
+	 * @param array<string, mixed> $term_data Term data.
+	 * @return string
+	 */
+	protected function tooltip_text( array $term_data ): string {
+		$text = ! empty( $term_data['tooltip'] ) ? trim( (string) $term_data['tooltip'] ) : $this->accessible_name( $term_data );
+
+		if ( empty( $term_data['disabled'] ) ) {
+			return $text;
+		}
+
+		$stock = __( 'Out of stock', 'beplus-advanced-swatches-for-woocommerce' );
+
+		return '' === $text ? $stock : sprintf(
+			/* translators: 1: swatch name or custom tooltip, 2: availability label. */
+			__( '%1$s – %2$s', 'beplus-advanced-swatches-for-woocommerce' ),
+			$text,
+			$stock
+		);
+	}
+
+	/**
 	 * Return the id of a tooltip that adds information beyond the accessible
 	 * name, or an empty string when no such tooltip is rendered.
 	 *
@@ -137,15 +165,15 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @return string
 	 */
 	protected function tooltip_link( array $term_data, array $settings ): string {
-		if ( empty( $settings['tooltip_enabled'] ) ) {
-			return '';
-		}
-
-		$text = isset( $term_data['tooltip'] ) ? trim( (string) $term_data['tooltip'] ) : '';
+		$text = $this->tooltip_text( $term_data );
 		if ( '' === $text || $text === $this->accessible_name( $term_data ) ) {
 			return '';
 		}
 
+		// Deliberately not gated on `tooltip_enabled`: an unavailable swatch
+		// still needs its reason announced, so the tooltip stays in the DOM (and
+		// in the accessibility tree) as a visually hidden `aria-describedby`
+		// target. `Tooltip::render()` picks the presentation.
 		return 'bpaswc-tooltip-' . ++self::$tooltip_sequence;
 	}
 
@@ -172,6 +200,8 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @return string
 	 */
 	protected function render_tooltip( array $term_data, array $settings, string $id = '' ): string {
+		$term_data['tooltip'] = $this->tooltip_text( $term_data );
+
 		return Tooltip::render( $term_data, $settings, $id );
 	}
 }

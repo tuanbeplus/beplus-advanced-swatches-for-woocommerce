@@ -96,6 +96,9 @@ class StylingModule extends AbstractModule {
 			'--bpaswc-swatch-width'          => $width . 'px',
 			'--bpaswc-swatch-height'         => $height . 'px',
 			'--bpaswc-swatch-radius'         => $radius,
+			// Corner radius used by the per-attribute "rounded" shape override,
+			// independent of the global shape.
+			'--bpaswc-swatch-corner'         => $border_rad . 'px',
 			'--bpaswc-swatch-border-color'   => $c_border,
 			'--bpaswc-swatch-hover-border'   => $c_hover,
 			'--bpaswc-swatch-bg'             => $c_bg,
@@ -129,12 +132,21 @@ class StylingModule extends AbstractModule {
 		// and read the custom properties above, so they follow each swatch's
 		// border-radius instead of painting a hard rectangle over the image.
 
-		// Out-of-stock styles.
+		// Out-of-stock styles. The base stylesheet draws the diagonal cross-out
+		// line for `--out-of-stock`, so each alternative style has to suppress
+		// that line explicitly ("cross" is the stylesheet default).
 		$oos = beplus_advanced_swatches_for_woocommerce_get_out_of_stock_style();
 		if ( 'hide' === $oos ) {
 			$css .= '.bpaswc-swatch-item--out-of-stock{display:none;}';
 		} elseif ( 'blur' === $oos ) {
-			$css .= '.bpaswc-swatch-item--out-of-stock{filter:blur(2px);}';
+			// Legacy key for the dim-only style (the settings key is kept so
+			// existing sites do not need a migration). The blur filter was
+			// dropped because it looked bad; the swatch is only dimmed and the
+			// default cross line is suppressed.
+			$css .= '.bpaswc-swatch-item--out-of-stock::before{content:none;}';
+		} elseif ( 'none' === $oos ) {
+			$css .= '.bpaswc-swatch-item--out-of-stock{opacity:1;}'
+				. '.bpaswc-swatch-item--out-of-stock::before{content:none;}';
 		}
 
 		// User custom CSS (last so it wins).

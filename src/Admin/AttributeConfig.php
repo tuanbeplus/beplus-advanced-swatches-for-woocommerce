@@ -10,6 +10,7 @@ namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
 use BeplusAdvancedSwatchesForWoocommerce\Core\HookManager;
+use BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -17,9 +18,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AttributeConfig extends AbstractModule {
 
-	public const OPT_ATTR_TYPE_PREFIX  = 'bpaswc_attr_type_';
-	public const OPT_ATTR_SHAPE_PREFIX = 'bpaswc_attr_shape_';
-	public const OPT_ATTR_LOOP_PREFIX  = 'bpaswc_attr_loop_';
+	public const OPT_ATTR_TYPE_PREFIX   = 'bpaswc_attr_type_';
+	public const OPT_ATTR_SHAPE_PREFIX  = 'bpaswc_attr_shape_';
+	public const OPT_ATTR_LOOP_PREFIX   = 'bpaswc_attr_loop_';
+	public const OPT_ATTR_LAYOUT_PREFIX = 'bpaswc_attr_layout_';
 
 	/**
 	 * Register hooks.
@@ -47,11 +49,22 @@ class AttributeConfig extends AbstractModule {
 			<select name="bpaswc_swatch_type" id="bpaswc-swatch-type">
 				<option value="default"><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				<option value="color"><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<option value="multicolor"><?php echo esc_html__( 'Multi-Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				<option value="image"><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				<option value="button"><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				<option value="select"><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 			</select>
 			<p class="description"><?php echo esc_html__( 'Select the visual representation type for this product attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+
+		<div class="form-field bpaswc-attr-field">
+			<label for="bpaswc-swatch-layout"><?php echo esc_html__( 'Multi-Color Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<select name="bpaswc_swatch_layout" id="bpaswc-swatch-layout">
+				<?php foreach ( ColorPattern::layouts() as $layout_slug => $layout_label ) : ?>
+					<option value="<?php echo esc_attr( $layout_slug ); ?>"><?php echo esc_html( $layout_label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<p class="description"><?php echo esc_html__( 'Used when the swatch type is Multi-Color Swatch.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
 
 		<div class="form-field bpaswc-attr-field">
@@ -88,6 +101,7 @@ class AttributeConfig extends AbstractModule {
 
 		$current_type  = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
 		$current_shape = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+		$current_layout = (string) get_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, ColorPattern::DEFAULT_LAYOUT );
 		$loop_visible  = 'no' !== get_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, 'yes' );
 
 		wp_nonce_field( 'bpaswc_save_attribute_config', 'bpaswc_attr_config_nonce' );
@@ -100,6 +114,7 @@ class AttributeConfig extends AbstractModule {
 				<select name="bpaswc_swatch_type" id="bpaswc-swatch-type">
 					<option value="default" <?php selected( 'default', $current_type ); ?>><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 					<option value="color" <?php selected( 'color', $current_type ); ?>><?php echo esc_html__( 'Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<option value="multicolor" <?php selected( 'multicolor', $current_type ); ?>><?php echo esc_html__( 'Multi-Color Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 					<option value="image" <?php selected( 'image', $current_type ); ?>><?php echo esc_html__( 'Image Swatch', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 					<option value="button" <?php selected( 'button', $current_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 					<option value="select" <?php selected( 'select', $current_type ); ?>><?php echo esc_html__( 'Select Dropdown', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
@@ -120,6 +135,20 @@ class AttributeConfig extends AbstractModule {
 					<option value="rounded" <?php selected( 'rounded', $current_shape ); ?>><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				</select>
 				<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+
+		<tr class="form-field bpaswc-attr-field">
+			<th scope="row">
+				<label for="bpaswc-swatch-layout"><?php echo esc_html__( 'Multi-Color Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<select name="bpaswc_swatch_layout" id="bpaswc-swatch-layout">
+					<?php foreach ( ColorPattern::layouts() as $layout_slug => $layout_label ) : ?>
+						<option value="<?php echo esc_attr( $layout_slug ); ?>" <?php selected( $layout_slug, $current_layout ); ?>><?php echo esc_html( $layout_label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<p class="description"><?php echo esc_html__( 'Used when the swatch type is Multi-Color Swatch.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
 
@@ -154,7 +183,7 @@ class AttributeConfig extends AbstractModule {
 			return;
 		}
 
-		$valid_types = array( 'default', 'color', 'image', 'button', 'select' );
+		$valid_types = array( 'default', 'color', 'multicolor', 'image', 'button', 'select' );
 		$type        = isset( $_POST['bpaswc_swatch_type'] ) ? sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_type'] ) ) : '';
 		if ( in_array( $type, $valid_types, true ) ) {
 			update_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, $type );
@@ -164,6 +193,11 @@ class AttributeConfig extends AbstractModule {
 		$shape        = isset( $_POST['bpaswc_swatch_shape'] ) ? sanitize_text_field( wp_unslash( $_POST['bpaswc_swatch_shape'] ) ) : '';
 		if ( in_array( $shape, $valid_shapes, true ) ) {
 			update_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, $shape );
+		}
+
+		$layout = isset( $_POST['bpaswc_swatch_layout'] ) ? sanitize_key( wp_unslash( $_POST['bpaswc_swatch_layout'] ) ) : '';
+		if ( array_key_exists( $layout, ColorPattern::layouts() ) ) {
+			update_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, $layout );
 		}
 
 		// Loop visibility: checked = "yes", unchecked = "no" (default "yes").
@@ -183,6 +217,7 @@ class AttributeConfig extends AbstractModule {
 		delete_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id );
 	}
 
 	/**
@@ -257,5 +292,32 @@ class AttributeConfig extends AbstractModule {
 
 		// Fallback to global setting.
 		return beplus_advanced_swatches_for_woocommerce_get_swatch_shape();
+	}
+
+	/**
+	 * Get the multi-color layout for a taxonomy.
+	 *
+	 * The attribute-level option wins, then the global `multicolor_layout`
+	 * setting, then the default layout.
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color').
+	 * @return string Layout slug.
+	 */
+	public static function get_multicolor_layout_for_taxonomy( string $taxonomy ): string {
+		$clean_name = str_replace( 'pa_', '', $taxonomy );
+		$attr_id    = ( '' !== $clean_name && function_exists( 'wc_attribute_taxonomy_id_by_name' ) )
+			? (int) wc_attribute_taxonomy_id_by_name( $clean_name )
+			: 0;
+
+		if ( $attr_id > 0 ) {
+			$layout = (string) get_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, '' );
+			if ( '' !== $layout ) {
+				return ColorPattern::normalize_layout( $layout );
+			}
+		}
+
+		return ColorPattern::normalize_layout(
+			(string) beplus_advanced_swatches_for_woocommerce_get_setting( 'multicolor_layout', ColorPattern::DEFAULT_LAYOUT )
+		);
 	}
 }

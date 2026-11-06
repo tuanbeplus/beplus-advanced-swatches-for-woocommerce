@@ -1,44 +1,49 @@
 # Contributing
 
+**How** to work in this repo. The constraints themselves live in
+[`PROJECT_RULES.md`](PROJECT_RULES.md); session rules and the append-only log live in
+root [`AGENTS.md`](../AGENTS.md). Do not duplicate them here.
+
 ## Before you edit
 
-1. Read root `AGENTS.md`, then `docs/AI_CONTEXT.md` and `docs/PROJECT_RULES.md`.
-2. Check `git status --short`; do not discard unrelated modifications.
-3. Find the source file, not just the compiled output.
-4. For behaviour around variations, inspect WooCommerce's current variation form events before changing handlers.
+1. Read root `AGENTS.md`, then [`AI_CONTEXT.md`](AI_CONTEXT.md) and
+   [`PROJECT_RULES.md`](PROJECT_RULES.md).
+2. Run `git status --short`; keep unrelated modifications.
+3. Locate the **source** file, not the compiled output.
+4. For variation behaviour, read WooCommerce's
+   `woocommerce/assets/js/frontend/add-to-cart-variation.js` first; the invariants are
+   in the `bpaswc-woocommerce-contracts` skill.
 
 ## Local workflow
 
 ```bash
-npm run dev       # development watcher; creates unminified output
-npm run build     # production/minified output; required before release
+npm run dev       # development watcher (keep running); unminified output + maps
+npm run build     # production/minified output — only when the user asks
 npm run lint:js
 npm run lint:scss
-composer install  # needed before Composer/PHPCS linting is available
-composer run lint
+php -l path/to/file.php
+composer install   # only needed to make PHPCS/WPCS available
+composer run lint  # fails today: vendor/ is not installed
 ```
 
-Known environment note: when the local `node_modules/.bin` executable copies are not executable, use the workaround documented in root `AGENTS.md` §1.1.
+Known environment traps (broken `node_modules/.bin` bits, absent `vendor/`, the
+watcher's effect on committed assets) are documented in `AGENTS.md` §1; use the
+commands there if the npm scripts fail.
 
-## Checks
+## Checks before reporting
 
-- PHP syntax: run `php -l` on changed PHP files (or all plugin PHP files).
-- JavaScript: lint source files.
-- SCSS: lint changed SCSS.
-- Build: run `npm run build` after any JS/SCSS change that should update committed assets.
-- Manual smoke test: use a variable product with at least two attributes; test initial/default state, changing every group, reset, unavailable combinations, and add-to-cart.
+- `php -l` on every changed PHP file.
+- ESLint on changed JS sources; Stylelint on changed SCSS.
+- **No** `npm run build` unless the user asked for a commit/release — note in your
+  report whether the compiled assets are development or production output.
+- Behaviour claims: verify with the `bpaswc-verify` skill (DB / `curl` HTML / Chrome
+  + CDP DOM & computed CSS). "It should work" is not a verification.
+- Manual smoke test: a variable product with at least two attributes — default state,
+  change each group, reset, unavailable combinations, add-to-cart.
 
-## Pull-request/change expectations
+## Change expectations
 
-- Keep changes narrowly scoped.
-- Preserve backwards-compatible filters, actions, template data, and settings unless a migration is included.
-- State source and generated files separately in the change summary.
-- Add or update the relevant docs and append a completion entry to root `AGENTS.md`.
-- Do not commit `node_modules`, `vendor`, or source maps.
-
-## Coding guidance
-
-- PHP supports 7.4: avoid newer language features.
-- Follow WordPress security practices: capability checks, nonces for mutations, validate/sanitize input, and escape at output.
-- Use constants in `Core\HookManager` for plugin hooks.
-- Do not bypass WooCommerce's native selects or variation events without a compatibility reason.
+- Keep changes narrowly scoped; preserve public filters, actions, template data and
+  settings unless a migration is included.
+- List source and generated files separately in the summary.
+- Update `docs/` and the relevant skill, then append a task entry to `AGENTS.md`.

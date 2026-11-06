@@ -13,6 +13,7 @@ use BeplusAdvancedSwatchesForWoocommerce\Core\HookManager;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\ButtonSwatch;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\ColorSwatch;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\ImageSwatch;
+use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\MultiColorSwatch;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\SelectSwatch;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\SwatchTypeInterface;
 
@@ -87,6 +88,7 @@ class SwatchTypeRegistry extends AbstractModule {
 	private function register_default_types(): void {
 		$this->add_type( new SelectSwatch() );
 		$this->add_type( new ColorSwatch() );
+		$this->add_type( new MultiColorSwatch() );
 		$this->add_type( new ImageSwatch() );
 		$this->add_type( new ButtonSwatch() );
 	}
