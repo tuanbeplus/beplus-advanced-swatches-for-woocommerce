@@ -179,3 +179,40 @@ This document records implementation decisions that future maintainers should pr
 **Why:** Shoppers are curious about a dimmed swatch; a completely inert control hides its name and the reason it cannot be bought. WooCommerce's own dropdown allows selecting out-of-stock options, so blocking them in the swatch layer was stricter than the platform and inconsistent with the hidden native control. Delegating the selection keeps D-015 (server availability is authoritative) and D-016 (combination availability) intact — this only changes *interaction*, not availability.
 
 **Consequence:** Do **not** reintroduce `pointer-events: none` or `display: none` on `.bpaswc-swatch-item--disabled` / `--out-of-stock`, and do not hide their tooltip. `aria-disabled` is server-rendered for unavailable options and cleared by `syncAvailability()` only for values the native select still offers; keep that distinction when touching availability code. The strike-through is now a `linear-gradient` on `::before` (clipped by the item's own `border-radius`) instead of a rotated line, because the item must keep `overflow: visible` for the tooltip. Do not restore `overflow: hidden`. The cross-out line belongs to `--out-of-stock` **only** — a combination-unavailable option carries `--disabled` alone and must stay dim-only, matching D-016; adding the cross to `--disabled` would claim a stock problem that does not exist. Loop swatches must not become selectable (they have no form), only focusable.
+
+## D-020 — Settings export/import covers the global option only
+
+**Status:** Active  
+**Decision:** The settings screen has a **Tools** tab that exports and imports
+`beplus_advanced_swatches_for_woocommerce_settings` as JSON. Nothing else is
+included: attribute-level options (`bpaswc_attr_*`), term meta
+(`bpaswc_color`, `bpaswc_image`, `bpaswc_tooltip`, `bpaswc_colors`) and
+per-product config (`_bpaswc_swatch_config`) are **not** exported and are never
+overwritten by an import.
+
+Export is rendered server-side into a read-only textarea (copy / download happen
+in the browser — no request). Import posts to
+`POST /beplus-advanced-swatches-for-woocommerce/v1/settings/import`, which is a
+separate route from the partial-update route because an import must **replace**
+the option: `SettingsRegistry::sanitize_settings()` rebuilds every known key and
+falls back to its default for keys the file omits, while unknown keys are
+dropped and reported back in `ignored`. The route requires `manage_woocommerce`
+and a valid `X-WP-Nonce`.
+
+Every control in the Tools panel is a `type="button"` or has **no `name`**, since
+the panel lives inside the `options.php` form; the global Save button is hidden
+while the tab is active.
+
+**Why:** Moving a configuration between staging and production (or keeping a
+backup before a redesign) previously meant re-entering every field. Global
+settings are a single option with a canonical sanitizer, so they can be moved
+safely; term/product data are per-entity rows whose IDs do not exist on another
+site, so importing them would silently attach swatches to the wrong data.
+
+**Consequence:** Do not extend the file format with term or product data — that
+needs its own decision and an explicit ID-mapping strategy. Keep import going
+through `sanitize_settings()`; never write the posted array to the option
+directly. Do not reuse the partial-update route for import: merging would keep
+stale fields the file intentionally omits. `hide` as an out-of-stock style hides
+the swatch entirely, which is a deliberate trade-off (see D-019).
+

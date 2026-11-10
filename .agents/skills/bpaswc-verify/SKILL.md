@@ -1,158 +1,115 @@
 ---
-name: Beplus Swatches — Verification Recipes
+name: bpaswc-verify
 description: Use when you must prove a front-end or admin behaviour of beplus-advanced-swatches-for-woocommerce actually works — reading the Local site database, bootstrapping WordPress/WooCommerce from PHP, driving a real product page with Chrome headless + CDP, or writing an honest verification report. Also use when you are about to claim something "works" without a test.
 ---
 
 # Verification recipes
 
-There is **no automated test suite** and **no vision**. Never claim you saw a
-screenshot, an image, or a rendered layout. Prove behaviour from data: the
-database, the HTML source, the DOM, or computed CSS.
+No automated tests, **no vision**. Never claim you saw a screenshot, an image or a
+layout. Prove behaviour from data: the DB, the HTML source, the DOM, computed CSS.
 
 ## 1. Site and database
 
-- Site URL: `http://beplus-plugins.local`
-- WordPress root: `/Users/macbookpro/Local_Sites/beplus-plugins/app/public`
-- The DB is a **Local** MySQL instance reachable only through its unix socket:
+- URL `http://beplus-plugins.local`, WP root
+  `/Users/macbookpro/Local_Sites/beplus-plugins/app/public`.
+- The DB is a **Local** MySQL reachable only through its unix socket:
 
 ```bash
-find "$HOME/Library/Application Support/Local/run" -name mysqld.sock
-# e.g. .../Local/run/GbQB4tfO_/mysql/mysqld.sock
+export SOCK="$(find "$HOME/Library/Application Support/Local/run" -name mysqld.sock | head -1)"
 ```
 
-```bash
-export SOCK="<socket path>"   # must be exported: the PHP snippet reads it with getenv()
-php -d mysqli.default_socket="$SOCK" -r '
-$m = new mysqli( "localhost", "root", "root", "local", 0, getenv( "SOCK" ) );
-$r = $m->query( "SELECT ID, post_title FROM wp_posts WHERE post_type=\"product\" LIMIT 5" );
-while ( $x = $r->fetch_assoc() ) { echo $x["ID"] . " " . $x["post_title"] . "\n"; }
-'
-```
-
-Prefer a **throwaway PHP script bootstrapped with WordPress** when you need
-WooCommerce APIs (`wc_get_product`, `variation->is_in_stock()`, settings
-options). This is the only reliable way to see the same values the plugin sees:
+Use a **throwaway PHP script bootstrapped with WordPress** whenever WooCommerce APIs
+are needed — it sees exactly what the plugin sees. Keep scripts in
+`/private/var/folders/zr/g58wv63j6vxgrztj02_gd2000000gn/T/opencode/`, delete after.
 
 ```php
 <?php
 define( 'WP_USE_THEMES', false );
 require '/Users/macbookpro/Local_Sites/beplus-plugins/app/public/wp-load.php';
-
 $product = wc_get_product( 1489 );
 foreach ( $product->get_children() as $id ) {
     $v = wc_get_product( $id );
-    echo $id . ' ' . implode( '/', $v->get_variation_attributes() )
-        . ' ' . $v->get_stock_status() . "\n";
+    echo $id . ' ' . implode( '/', $v->get_variation_attributes() ) . ' ' . $v->get_stock_status() . "\n";
 }
 ```
 
-Run it with the socket flag:
+Run: `php -d mysqli.default_socket="$SOCK" script.php`.
+
+Settings option: `beplus_advanced_swatches_for_woocommerce_settings` (read via
+`get_option()`). The dev watcher is the other half: assets on disk are **dev**
+builds until `npm run build`.
+
+## 2. Static HTML first (cheapest triage)
 
 ```bash
-php -d mysqli.default_socket="$SOCK" script.php
+curl -s -o /tmp/page.html "http://beplus-plugins.local/product/everyday-court-sneakers/"
+grep -o 'bpaswc-swatch-item--[a-z-]*' /tmp/page.html | sort | uniq -c
+grep -o 'data-attribute="[^"]*"' /tmp/page.html | sort -u
 ```
 
-Delete the throwaway script afterwards. Keep temporary scripts under
-`/private/var/folders/zr/g58wv63j6vxgrztj02_gd2000000gn/T/opencode/`
-(the approved temp dir), never inside the plugin.
+Class missing **in the HTML** ⇒ PHP bug (`SwatchDataProvider` / `SwatchRenderer` /
+`StylingModule`). Present in HTML but gone in the browser ⇒ `assets/js/src/swatches.js`.
 
-## 2. Static HTML check
-
-Cheapest first probe — confirms what the server rendered (before JS mutates it):
-
-```bash
-curl -s -o page.html "http://beplus-plugins.local/product/everyday-court-sneakers/"
-grep -o 'bpaswc-swatch-item--[a-z-]*' page.html | sort | uniq -c
-grep -o 'data-attribute="[^"]*"' page.html | sort -u
-```
-
-If the class is missing **here**, the bug is PHP (`SwatchDataProvider` /
-`SwatchRenderer` / `StylingModule`). If it is present here but gone in the
-browser, the bug is `assets/js/src/swatches.js`.
-
-## 3. Real browser via Chrome headless + CDP
-
-Use this for anything involving WooCommerce variation events, availability,
-gallery changes, or computed CSS. Pattern that works on this machine:
+## 3. Chrome headless + CDP
 
 ```bash
 cd /private/var/folders/zr/g58wv63j6vxgrztj02_gd2000000gn/T/opencode
-pkill -f "chrome-profile" 2>/dev/null; sleep 1; rm -rf chrome-profile
+pkill -f chrome-profile 2>/dev/null; rm -rf chrome-profile
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --headless=new --remote-debugging-port=9222 \
-  --user-data-dir="$PWD/chrome-profile" \
-  --no-first-run --no-default-browser-check --disable-gpu about:blank \
-  > chrome.log 2>&1 &
-sleep 5
-node probe.js "http://beplus-plugins.local/product/everyday-court-sneakers/"
+  --headless=new --remote-debugging-port=9222 --user-data-dir="$PWD/chrome-profile" \
+  --no-first-run --no-default-browser-check --disable-gpu about:blank > chrome.log 2>&1 &
+sleep 5 && node probe.js "<url>"
 ```
 
-The Node probe (Node 22 has a global `WebSocket`) must:
+Probe must: read `http://127.0.0.1:9222/json`, pick the `type === 'page'` target,
+open `webSocketDebuggerUrl`, `Page.enable` + `Runtime.enable`, `Page.navigate`, wait
+**~8 s** (variation script + auto-select), then `Runtime.evaluate` with
+`returnByValue: true`. Click with
+`el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))`.
+Return plain JSON from the page, format in Node, then kill Chrome.
 
-1. `GET http://127.0.0.1:9222/json` and pick the `type === 'page'` target.
-2. Open its `webSocketDebuggerUrl`, send `Page.enable` / `Runtime.enable`.
-3. `Page.navigate`, then **wait ~8 s** — WooCommerce's variation script needs
-   a moment, and swatch auto-select runs after DOM ready.
-4. `Runtime.evaluate` with `returnByValue: true` to dump state.
-5. Click by dispatching a real event, then re-dump:
-   `el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:window}))`.
-6. `ws.close()` and kill Chrome afterwards (`pkill -f "chrome-profile"`).
+## 4. What to dump
 
-Return plain JSON from the page instead of logging inside it, then format in
-Node — easier to diff between steps.
+- Per item: `data-value`, classes (`--disabled`, `--out-of-stock`, `--selected`,
+  `--hint`), `tabindex`, `aria-disabled`, `aria-label`, `aria-describedby`.
+- The matching native select (`select[name="attribute_pa_x"]:not(.bpaswc-select)`):
+  `value` + each option's `value`/`disabled` — what WooCommerce thinks.
+- Styling: `getComputedStyle(el)` → `opacity`, `cursor`, `pointer-events`, and
+  `getComputedStyle(el, '::before').content` (`""` = drawn, `none` = suppressed).
+- Tooltip: text, `aria-hidden`, `aria-describedby` target exists.
+- Block gallery: `[data-image-id]` order, `[hidden]` counts, image in view at the
+  container centre (it scrolls — do not assume the first child).
 
-### What to dump
+**Print only the fields you need.** Dumping whole DOM trees is what burns context.
+Filter in the page (`map()` to the few properties) or in Node before logging.
 
-- `document.querySelectorAll('.bpaswc-swatch-group')` → `data-attribute`, and per
-  item: `aria-label`, classes (`--disabled`, `--out-of-stock`, `--selected`),
-  `aria-disabled`.
-- The matching native select: `name="attribute_pa_x"` → `value` and each
-  option's `value` + `disabled`. This shows what WooCommerce thinks.
-- For styling: `getComputedStyle(el)` → `opacity`, `filter`,
-  `pointer-events`, and `getComputedStyle(el, '::before').content`.
-- For the block gallery: `.wc-block-product-gallery-large-image` count vs
-  `[hidden]` count, `data-image-id` order, and the active thumbnail.
+## 5. Changing site data
 
-Scrolling caveat: the block gallery uses a scroll container, so read the image
-in view at the container centre rather than assuming the first child is shown.
-
-## 4. Changing site data to test a case
-
-Sometimes the only way to reproduce is to flip state. Always **restore it** in
-the same session and prove the restore with a read afterwards.
+Flip state only when unavoidable, always **restore in the same session** and prove
+the restore with a read afterwards.
 
 ```php
 $variation = wc_get_product( 1549 );
-$variation->set_stock_status( 'outofstock' ); // or 'instock'
+$variation->set_stock_status( 'outofstock' ); // restore to 'instock'
 $variation->save();
 wc_delete_product_transients( 1489 );
 ```
 
-The plugin settings option is
-`beplus_advanced_swatches_for_woocommerce_settings`; read it through
-`get_option()` in a bootstrapped script (never hand-edit serialized meta), and
-restore any value you temporarily change. Say in your report that you changed
-and restored it.
-
-## 5. Test products in this install
+## 6. Test products
 
 | ID | Slug | Shape |
 | --- | --- | --- |
-| 1399 | `custom-edition-ps5-controller` | single custom attribute `edition`; White / Green Camo out of stock |
+| 1399 | `custom-edition-ps5-controller` | custom attribute `edition`; White / Green Camo out of stock |
 | 1489 | `everyday-court-sneakers` | `pa_material` × `pa_size`; Leather has no 42/43 |
-| 1450 | `men-knitted-polo-sweater` | custom `color` × `pa_size`, full 4×4 matrix (good false-positive check) |
-| 1419 | `red-everyday-wide-leg-jeans` | **broken site data** — variations reference removed material terms; not a plugin bug |
+| 1450 | `men-knitted-polo-sweater` | custom `color` × `pa_size`, full 4×4 matrix (false-positive check) |
+| 1419 | `red-everyday-wide-leg-jeans` | **broken site data** (removed material terms) — not a plugin bug |
 
-## 6. Reporting honestly
+## 7. Reporting honestly
 
-State: what command/probe ran, what the DOM/DB actually showed (paste the
-values), and what was **not** verified. Examples of acceptable statements:
+State the command/probe, the actual DOM/DB values, and what was **not** verified.
 
-- "Verified with Chrome headless: clicking Leather adds `--disabled` to sizes
-  42/43; the native select only offers 40/41."
-- "Not verified in a browser; reasoning is from WooCommerce's
-  `add-to-cart-variation.js` at line ~540."
-- "PHPCS not run — `vendor/` is absent (`composer install` never run)."
-
-Never: "looks correct in the screenshot", "visually verified", or any claim
-about an image's content.
+- Good: "CDP: clicking Leather adds `--disabled` to sizes 42/43; the select offers
+  only 40/41."
+- Good: "Not verified in a browser; reasoning from `add-to-cart-variation.js`."
+- Good: "PHPCS not run — `vendor/` absent."
+- Never: "looks correct in the screenshot", "visually verified".

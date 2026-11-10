@@ -922,3 +922,629 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		border-color: $bpaswc-admin-border;
 	}
 }
+
+// -----------------------------------------------------------------------------
+// Documentation tab.
+// -----------------------------------------------------------------------------
+
+.bpaswc-docs {
+	display: grid;
+	grid-template-columns: 224px 1fr;
+	gap: 32px;
+	align-items: start;
+	margin-top: 8px;
+
+	// ── TOC sidebar ──────────────────────────────────────────────────────────
+	&__toc {
+		position: sticky;
+		top: 32px;
+		padding: 18px 16px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: $bpaswc-admin-radius;
+		background: #fff;
+		box-shadow: $bpaswc-admin-shadow;
+	}
+
+	&__toc-title {
+		margin: 0 0 12px;
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.07em;
+		text-transform: uppercase;
+		color: $bpaswc-admin-muted;
+	}
+
+	&__toc-list {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			margin: 0;
+		}
+
+		li + li {
+			margin-top: 2px;
+		}
+	}
+
+	&__toc-link {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 7px 9px;
+		border-radius: 5px;
+		color: $bpaswc-admin-muted;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.4;
+		text-decoration: none;
+		transition: background 0.12s ease, color 0.12s ease;
+
+		&:hover,
+		&:focus {
+			background: rgb(127 84 179 / 8%);
+			color: $bpaswc-admin-accent;
+			box-shadow: none;
+		}
+
+		&.is-active {
+			background: rgb(127 84 179 / 10%);
+			color: $bpaswc-admin-accent;
+			font-weight: 600;
+		}
+	}
+
+	&__toc-num {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		flex: 0 0 auto;
+		width: 21px;
+		height: 21px;
+		border-radius: 50%;
+		background: $bpaswc-admin-bg;
+		color: $bpaswc-admin-muted;
+		font-size: 11px;
+		font-weight: 700;
+
+		.bpaswc-docs__toc-link.is-active & {
+			background: $bpaswc-admin-accent;
+			color: #fff;
+		}
+	}
+
+	// ── Content area ─────────────────────────────────────────────────────────
+	&__content {
+		min-width: 0; // prevent overflow in grid
+	}
+
+	// ── Sections ─────────────────────────────────────────────────────────────
+	&__section {
+		margin-bottom: 32px;
+		padding: 26px 28px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: $bpaswc-admin-radius;
+		background: #fff;
+		box-shadow: $bpaswc-admin-shadow;
+	}
+
+	&__section-header {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		margin-bottom: 16px;
+		padding-bottom: 16px;
+		border-bottom: 1px solid $bpaswc-admin-border;
+
+		.dashicons {
+			flex: 0 0 auto;
+			color: $bpaswc-admin-accent;
+			font-size: 22px;
+			width: 22px;
+			height: 22px;
+		}
+	}
+
+	&__section-title {
+		margin: 0;
+		font-size: 17px;
+		font-weight: 700;
+		color: $bpaswc-admin-text;
+		letter-spacing: -0.01em;
+	}
+
+	&__intro {
+		margin: 14px 0 20px;
+		color: $bpaswc-admin-muted;
+		font-size: 13.5px;
+		line-height: 1.65;
+	}
+
+	// ── Accordion ────────────────────────────────────────────────────────────
+	&__accordion {
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 7px;
+		margin-bottom: 10px;
+		// Do NOT set overflow:hidden here — it would clip horizontally-scrollable tables.
+		transition: box-shadow 0.15s ease;
+
+		&:last-child {
+			margin-bottom: 0;
+		}
+
+		&.is-open {
+			box-shadow: 0 2px 10px rgb(0 0 0 / 7%);
+		}
+	}
+
+	&__acc-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		width: 100%;
+		padding: 15px 18px;
+		border: 0;
+		border-radius: 7px 7px 0 0; // match parent radius when closed
+		background: $bpaswc-admin-bg;
+		color: $bpaswc-admin-text;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.4;
+		text-align: left;
+		cursor: pointer;
+		transition: background 0.12s ease;
+
+		&:hover,
+		&:focus {
+			background: rgb(127 84 179 / 6%);
+			color: $bpaswc-admin-accent;
+			outline: none;
+			box-shadow: none;
+		}
+
+		&[aria-expanded='true'] {
+			background: rgb(127 84 179 / 8%);
+			color: $bpaswc-admin-accent;
+			border-bottom: 1px solid $bpaswc-admin-border;
+
+			.bpaswc-docs__acc-chevron::before {
+				transform: rotate(225deg);
+			}
+		}
+	}
+
+	&__acc-title {
+		flex: 1 1 auto;
+	}
+
+	&__acc-chevron {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 22px;
+		height: 22px;
+		margin-left: 12px;
+
+		&::before {
+			content: '';
+			display: block;
+			width: 8px;
+			height: 8px;
+			border-right: 2px solid currentcolor;
+			border-bottom: 2px solid currentcolor;
+			transform: rotate(45deg) translate(-2px, -2px);
+			transition: transform 0.2s ease;
+		}
+	}
+
+	&__acc-body {
+		// Shown / hidden via jQuery slideToggle; `hidden` attr added by JS.
+		border-radius: 0 0 7px 7px;
+		overflow: hidden; // clips the bottom corners of the inner content
+	}
+
+	&__acc-inner {
+		padding: 20px 22px;
+		font-size: 13.5px;
+		line-height: 1.75;
+		color: $bpaswc-admin-text;
+
+		// ── Paragraphs ───────────────────────────────────────────────────
+		p {
+			margin: 0 0 14px;
+
+			&:last-child {
+				margin-bottom: 0;
+			}
+		}
+
+		// ── Lists ────────────────────────────────────────────────────────
+		ul,
+		ol {
+			margin: 0 0 14px 22px;
+			padding: 0;
+
+			li {
+				margin-bottom: 6px;
+				padding-left: 2px;
+				line-height: 1.65;
+			}
+
+			// Nested lists
+			ul,
+			ol {
+				margin-top: 6px;
+				margin-bottom: 6px;
+			}
+		}
+
+		// ── Inline elements ──────────────────────────────────────────────
+		strong {
+			font-weight: 600;
+			color: $bpaswc-admin-text;
+		}
+
+		em {
+			font-style: italic;
+			color: $bpaswc-admin-muted;
+		}
+
+		a {
+			color: $bpaswc-admin-accent;
+			text-decoration: underline;
+			text-underline-offset: 2px;
+
+			&:hover {
+				color: $bpaswc-admin-accent-dark;
+			}
+		}
+
+		// ── Inline code ──────────────────────────────────────────────────
+		code {
+			padding: 2px 7px;
+			border: 1px solid #c8cacd;
+			border-radius: 4px;
+			background: #f3f0f9;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 12.5px;
+			line-height: 1.5;
+			color: #6b3fa0;
+			white-space: nowrap;
+		}
+
+		// ── Code block ───────────────────────────────────────────────────
+		pre {
+			overflow-x: auto;
+			margin: 16px 0;
+			padding: 16px 18px;
+			border-left: 3px solid $bpaswc-admin-accent;
+			border-radius: 0 6px 6px 0;
+			background: #f8f5ff;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+			font-size: 12.5px;
+			line-height: 1.7;
+			white-space: pre;
+
+			code {
+				padding: 0;
+				border: 0;
+				background: transparent;
+				color: #3d1f6e;
+				font-size: inherit;
+				line-height: inherit;
+				white-space: inherit;
+			}
+		}
+
+		// ── Step / ordered list emphasis ─────────────────────────────────
+		ol > li::marker {
+			font-weight: 700;
+			color: $bpaswc-admin-accent;
+		}
+	}
+
+	// ── Table scroll wrapper — allows horizontal scroll without clipping ────────
+	&__table-wrap {
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		margin: 10px 0 16px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 6px;
+
+		// Subtle scrollbar hint on webkit
+		&::-webkit-scrollbar {
+			height: 5px;
+		}
+
+		&::-webkit-scrollbar-track {
+			background: $bpaswc-admin-bg;
+		}
+
+		&::-webkit-scrollbar-thumb {
+			border-radius: 99px;
+			background: $bpaswc-admin-border;
+		}
+	}
+
+	// ── Tables inside accordion ───────────────────────────────────────────────
+	&__table {
+		// Width is set by the wrapper; min-width keeps columns readable when scrolling.
+		width: 100%;
+		min-width: 560px;
+		border-collapse: collapse;
+		margin: 0; // spacing handled by __table-wrap
+		font-size: 13px;
+		line-height: 1.55;
+
+		th,
+		td {
+			padding: 10px 13px;
+			border-bottom: 1px solid $bpaswc-admin-border;
+			border-right: 1px solid $bpaswc-admin-border;
+			text-align: left;
+			vertical-align: top;
+
+			&:last-child {
+				border-right: 0;
+			}
+		}
+
+		thead th {
+			background: #f3f0f9;
+			color: $bpaswc-admin-accent;
+			font-size: 11.5px;
+			font-weight: 700;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			white-space: nowrap;
+			border-bottom: 1px solid $bpaswc-admin-border;
+		}
+
+		tbody tr:last-child td {
+			border-bottom: 0;
+		}
+
+		tbody td {
+			color: $bpaswc-admin-text;
+		}
+
+		tbody tr:nth-child(even) td {
+			background: #fafafa;
+		}
+
+		tbody tr:hover td {
+			background: rgb(127 84 179 / 4%);
+		}
+
+		// Hook/filter name column — break long strings so they don't force width
+		td:first-child code,
+		th:first-child {
+			word-break: break-all;
+			white-space: normal;
+		}
+
+		// Description/params columns — wrap freely
+		td:not(:first-child) {
+			word-break: break-word;
+		}
+
+		// Tighter code inside table cells
+		code {
+			font-size: 12px !important;
+			white-space: normal;
+			word-break: break-all;
+		}
+	}
+
+	// ── Notices (warn / info) ─────────────────────────────────────────────────
+	&__notice {
+		display: flex;
+		gap: 10px;
+		align-items: flex-start;
+		margin: 16px 0 0;
+		padding: 12px 14px;
+		border-radius: 6px;
+		font-size: 13px;
+		line-height: 1.6;
+
+		.dashicons {
+			flex: 0 0 auto;
+			width: 19px;
+			height: 19px;
+			font-size: 19px;
+			margin-top: 1px;
+		}
+
+		&--warn {
+			border-left: 4px solid #dba617;
+			background: #fef9e7;
+			color: #614a00;
+
+			.dashicons {
+				color: #c89200;
+			}
+		}
+
+		&--info {
+			border-left: 4px solid $bpaswc-admin-accent;
+			background: #f8f5ff;
+			color: $bpaswc-admin-text;
+
+			.dashicons {
+				color: $bpaswc-admin-accent;
+			}
+		}
+	}
+
+	// ── YouTube embed ─────────────────────────────────────────────────────────
+	&__video-wrap {
+		margin: 20px 0 10px;
+	}
+
+	&__video-frame {
+		position: relative;
+		overflow: hidden;
+		border-radius: 10px;
+		background: #000;
+		box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+
+		// 16:9 aspect ratio
+		padding-top: 56.25%;
+
+		iframe {
+			position: absolute;
+			inset: 0;
+			width: 100%;
+			height: 100%;
+			border: 0;
+		}
+	}
+
+	&__video-placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		min-height: 200px;
+		border: 2px dashed $bpaswc-admin-border;
+		border-radius: 10px;
+		background: $bpaswc-admin-bg;
+		color: $bpaswc-admin-muted;
+		text-align: center;
+		padding: 28px 20px;
+
+		.dashicons {
+			font-size: 40px;
+			width: 40px;
+			height: 40px;
+			opacity: 0.45;
+		}
+	}
+
+	&__video-placeholder-text {
+		font-size: 13.5px;
+		line-height: 1.5;
+
+		strong {
+			color: $bpaswc-admin-text;
+		}
+	}
+
+	&__video-caption {
+		margin: 10px 0 0 !important;
+		color: $bpaswc-admin-muted;
+		font-size: 12.5px;
+		font-style: italic;
+		text-align: center;
+		line-height: 1.4;
+	}
+}
+
+// Responsive: collapse to single column on narrow screens.
+@media screen and (width <= 960px) {
+	.bpaswc-docs {
+		grid-template-columns: 1fr;
+		gap: 20px;
+
+		&__toc {
+			position: static;
+			// Horizontal scroll for TOC links on mobile
+			&-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+
+			&-link {
+				padding: 5px 10px;
+				border: 1px solid $bpaswc-admin-border;
+				background: $bpaswc-admin-bg;
+			}
+		}
+
+		&__section {
+			padding: 20px 18px;
+		}
+
+		&__acc-inner {
+			padding: 16px 16px;
+		}
+	}
+}
+
+// Settings → Tools (export / import of the global settings).
+.bpaswc-tools {
+	&__textarea {
+		width: 100%;
+		min-height: 180px;
+		margin: 0 0 12px;
+		padding: 10px 12px;
+		border: 1px solid $bpaswc-admin-border;
+		border-radius: 6px;
+		background: $bpaswc-admin-bg;
+		color: $bpaswc-admin-text;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		font-size: 12px;
+		line-height: 1.5;
+		resize: vertical;
+	}
+
+	&__actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0;
+	}
+
+	&__warning {
+		display: flex;
+		gap: 8px;
+		align-items: flex-start;
+		margin: 0 0 14px;
+		padding: 10px 12px;
+		border-left: 4px solid #dba617;
+		border-radius: 4px;
+		background: #fcf9e8;
+		color: #614a00;
+		font-size: 12.5px;
+		line-height: 1.5;
+
+		.dashicons {
+			width: 18px;
+			height: 18px;
+			margin-top: 1px;
+			font-size: 18px;
+			line-height: 18px;
+		}
+	}
+
+	&__file {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: center;
+		margin: 0 0 12px;
+
+		label {
+			font-weight: 600;
+		}
+	}
+
+	&__status {
+		min-height: 20px;
+		margin: 10px 0 0;
+		font-size: 12.5px;
+		font-weight: 500;
+
+		&.is-success {
+			color: #007017;
+		}
+
+		&.is-error {
+			color: #b32d2e;
+		}
+	}
+}

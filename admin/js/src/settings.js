@@ -200,6 +200,273 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Tools tab: export/import of the global settings.
+	 *
+	 * The exported JSON is already rendered server-side, so export needs no
+	 * request. Import posts to the REST route (capability- and nonce-checked)
+	 * where the registry sanitizer rebuilds every key, then reloads on the Tools
+	 * tab so the other panels show the imported values.
+	 *
+	 * @param {jQuery} $root Settings root.
+	 */
+	function initToolsTab( $root ) {
+		const admin = window.bpaswcAdmin || {};
+		const i18n = admin.i18n || {};
+
+		const $export = $root.find( '#bpaswc-export-json' );
+		const $import = $root.find( '#bpaswc-tools-import-json' );
+		const $status = $root.find( '#bpaswc-tools-status' );
+
+		if ( ! $export.length && ! $import.length ) {
+			return;
+		}
+
+		/**
+		 * Show inline feedback under the import controls.
+		 *
+		 * @param {string}  message Text.
+		 * @param {boolean} isError Error styling.
+		 */
+		function setStatus( message, isError ) {
+			$status
+				.toggleClass( 'is-error', !! isError )
+				.toggleClass( 'is-success', ! isError && !! message )
+				.text( message || '' );
+		}
+
+		// Copy the rendered JSON.
+		$root.on( 'click', '#bpaswc-tools-copy', function () {
+			const text = String( $export.val() || '' );
+
+			if ( ! text ) {
+				return;
+			}
+
+			const fallback = function () {
+				let copied = false;
+
+				$export.trigger( 'focus' );
+				$export[ 0 ].select();
+
+				try {
+					copied = document.execCommand( 'copy' );
+				} catch ( e ) {
+					copied = false;
+				}
+
+				setStatus( copied ? i18n.copied : i18n.copyFailed, ! copied );
+			};
+
+			if ( navigator.clipboard && navigator.clipboard.writeText ) {
+				navigator.clipboard.writeText( text ).then( function () {
+					setStatus( i18n.copied, false );
+				}, fallback );
+				return;
+			}
+
+			fallback();
+		} );
+
+		// Download the rendered JSON as a file.
+		$root.on( 'click', '#bpaswc-tools-download', function () {
+			const text = String( $export.val() || '' );
+
+			if ( ! text ) {
+				return;
+			}
+
+			const blob = new Blob( [ text ], { type: 'application/json' } );
+			const url = window.URL.createObjectURL( blob );
+			const link = document.createElement( 'a' );
+			const stamp = new Date().toISOString().slice( 0, 10 );
+
+			link.href = url;
+			link.download = 'beplus-swatches-settings-' + stamp + '.json';
+			document.body.appendChild( link );
+			link.click();
+			document.body.removeChild( link );
+			window.URL.revokeObjectURL( url );
+		} );
+
+		// Load a chosen file into the paste area.
+		$root.on( 'change', '#bpaswc-tools-file', function () {
+			const file = this.files && this.files[ 0 ];
+
+			if ( ! file ) {
+				return;
+			}
+
+			const reader = new FileReader();
+
+			reader.onload = function () {
+				$import.val( String( reader.result || '' ) );
+				setStatus( '', false );
+			};
+
+			reader.readAsText( file );
+		} );
+
+		// Import: validate locally, then replace the option via REST.
+		$root.on( 'click', '#bpaswc-tools-import', function () {
+			const raw = String( $import.val() || '' ).trim();
+
+			if ( ! raw ) {
+				setStatus( i18n.importEmpty, true );
+				return;
+			}
+
+			let payload;
+
+			try {
+				payload = JSON.parse( raw );
+			} catch ( e ) {
+				setStatus( i18n.importInvalid + ' ' + e.message, true );
+				return;
+			}
+
+			if ( ! payload || 'object' !== typeof payload || Array.isArray( payload ) ) {
+				setStatus( i18n.importNotObject, true );
+				return;
+			}
+
+			if ( ! window.confirm( i18n.importConfirm ) ) {
+				return;
+			}
+
+			if ( ! admin.restUrl || ! admin.nonce ) {
+				setStatus( i18n.importFailed, true );
+				return;
+			}
+
+			const $button = $( this );
+
+			$button.prop( 'disabled', true );
+			setStatus( i18n.importing, false );
+
+			$.ajax( {
+				url: admin.restUrl + 'settings/import',
+				method: 'POST',
+				contentType: 'application/json',
+				dataType: 'json',
+				data: JSON.stringify( payload ),
+				beforeSend: function ( xhr ) {
+					xhr.setRequestHeader( 'X-WP-Nonce', admin.nonce );
+				},
+			} )
+				.done( function ( response ) {
+					const ignored =
+						response && Array.isArray( response.ignored ) ? response.ignored : [];
+					let message = i18n.importDone;
+
+					if ( ignored.length ) {
+						message += ' ' + i18n.importIgnored + ' ' + ignored.join( ', ' );
+					}
+
+					setStatus( message, false );
+
+					const url = new URL( window.location.href );
+					url.searchParams.set( 'bpaswc_tab', 'tools' );
+					url.hash = '';
+
+					window.setTimeout( function () {
+						window.location.replace( url.toString() );
+					}, 700 );
+				} )
+				.fail( function ( xhr ) {
+					const detail =
+						xhr && xhr.responseJSON && xhr.responseJSON.message
+							? ' ' + xhr.responseJSON.message
+							: '';
+
+					setStatus( i18n.importFailed + detail, true );
+					$button.prop( 'disabled', false );
+				} );
+		} );
+	}
+
+	/**
+	 * Documentation tab: accordion expand/collapse + TOC scroll-spy.
+	 *
+	 * @param {jQuery} $root Settings root element.
+	 */
+	function initDocsTab( $root ) {
+		const $docs = $root.find( '#bpaswc-docs-root' );
+		if ( ! $docs.length ) {
+			return;
+		}
+
+		// ── Accordion ────────────────────────────────────────────────────
+		$docs.on( 'click', '.bpaswc-docs__acc-header', function () {
+			const $btn  = $( this );
+			const $item = $btn.closest( '.bpaswc-docs__accordion' );
+			const $body = $item.find( '.bpaswc-docs__acc-body' );
+			const open  = $btn.attr( 'aria-expanded' ) === 'true';
+
+			if ( open ) {
+				$btn.attr( 'aria-expanded', 'false' );
+				$item.removeClass( 'is-open' );
+				$body.slideUp( 180, function () {
+					$body.attr( 'hidden', '' );
+				} );
+			} else {
+				$btn.attr( 'aria-expanded', 'true' );
+				$item.addClass( 'is-open' );
+				$body.removeAttr( 'hidden' ).hide().slideDown( 200 );
+			}
+		} );
+
+		// Keyboard: Space/Enter on header (role="button" implied by <button>).
+		$docs.on( 'keydown', '.bpaswc-docs__acc-header', function ( e ) {
+			if ( e.key === ' ' || e.key === 'Enter' ) {
+				e.preventDefault();
+				$( this ).trigger( 'click' );
+			}
+		} );
+
+		// ── TOC scroll-spy (IntersectionObserver) ────────────────────────
+		if ( typeof IntersectionObserver === 'undefined' ) {
+			return;
+		}
+
+		const $tocLinks = $docs.find( '.bpaswc-docs__toc-link' );
+		if ( ! $tocLinks.length ) {
+			return;
+		}
+
+		const observer = new IntersectionObserver(
+			function ( entries ) {
+				entries.forEach( function ( entry ) {
+					if ( ! entry.isIntersecting ) {
+						return;
+					}
+					const id = entry.target.id.replace( 'bpaswc-doc-', '' );
+					$tocLinks.removeClass( 'is-active' );
+					$docs.find( '.bpaswc-docs__toc-link[data-bpaswc-toc="' + id + '"]' ).addClass( 'is-active' );
+				} );
+			},
+			{ rootMargin: '-10% 0px -70% 0px', threshold: 0 }
+		);
+
+		$docs.find( '.bpaswc-docs__section' ).each( function () {
+			observer.observe( this );
+		} );
+
+		// Smooth-scroll TOC links.
+		$docs.on( 'click', '.bpaswc-docs__toc-link', function ( e ) {
+			const href = $( this ).attr( 'href' );
+			if ( ! href || href.charAt( 0 ) !== '#' ) {
+				return;
+			}
+			const $target = $( href );
+			if ( ! $target.length ) {
+				return;
+			}
+			e.preventDefault();
+			$( 'html, body' ).animate( { scrollTop: $target.offset().top - 32 }, 300 );
+		} );
+	}
+
+	/**
 	 * Settings page handlers.
 	 *
 	 * @param {jQuery} $root Root element of settings form.
@@ -208,7 +475,7 @@ const $ = require( 'jquery' );
 		/**
 		 * Tab switching.
 		 */
-		const allowedTabs = [ 'general', 'single', 'loop', 'styling' ];
+		const allowedTabs = [ 'general', 'single', 'loop', 'styling', 'tools', 'documents' ];
 
 		/**
 		 * Show one settings tab and remember it for the next save.
@@ -227,6 +494,11 @@ const $ = require( 'jquery' );
 			$root.find( '[data-bpaswc-panel="' + tab + '"]' ).addClass( 'is-active' );
 
 			$root.find( '#bpaswc-active-tab' ).val( tab );
+
+			// Tools and Documentation tabs contribute no options.php fields, so
+			// the settings submit button would be misleading while they are open.
+			const noSaveTabs = [ 'tools', 'documents' ];
+			$root.find( '.bpaswc-settings__actions' ).toggle( noSaveTabs.indexOf( tab ) === -1 );
 
 			if ( window.history && window.history.replaceState ) {
 				const url = new URL( window.location.href );
@@ -253,6 +525,20 @@ const $ = require( 'jquery' );
 				$root.find( '#bpaswc-active-tab' ).val( current );
 			}
 		} );
+
+		// Server-rendered active tab (e.g. after ?bpaswc_tab=tools) needs the
+		// same save-button state without rewriting the URL hash on load.
+		const _noSave = [ 'tools', 'documents' ];
+		$root
+			.find( '.bpaswc-settings__actions' )
+			.toggle(
+				_noSave.indexOf(
+					String( $root.find( '.bpaswc-settings__tab.is-active' ).data( 'bpaswc-tab' ) || '' )
+				) === -1
+			);
+
+		initToolsTab( $root );
+		initDocsTab( $root );
 
 		/**
 		 * Shape selection — toggle the border radius row.

@@ -56,4 +56,4 @@ before planning anything that touches those areas.
 - [ ] Behaviour changed in the release is verified (DB/HTML/DOM), not assumed.
 - [ ] `php -l` on changed PHP; ESLint/Stylelint on changed sources.
 - [ ] `npm run build` (production) run once, committed assets minified.
-- [ ] `AGENTS.md` task log appended; `docs/*` and skills reconciled with the change.
+- [ ] `docs/TASK_LOG.md` entry appended, `AGENTS.md` §3 summary line added; `docs/*` and skills reconciled with the change.

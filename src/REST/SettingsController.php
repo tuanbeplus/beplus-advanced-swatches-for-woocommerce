@@ -62,6 +62,19 @@ class SettingsController extends \WP_REST_Controller {
 				),
 			)
 		);
+
+		// Export/import of the global settings only. Kept as its own route
+		// because it must *replace* the option instead of merging onto the
+		// current values (a partial update would keep stale fields).
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/import',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'import_settings' ),
+				'permission_callback' => array( $this, 'permissions_check' ),
+			)
+		);
 	}
 
 	/**
@@ -114,5 +127,49 @@ class SettingsController extends \WP_REST_Controller {
 		beplus_advanced_swatches_for_woocommerce_reset_settings_cache();
 
 		return rest_ensure_response( beplus_advanced_swatches_for_woocommerce_get_settings() );
+	}
+
+	/**
+	 * Replace the global settings with an imported payload.
+	 *
+	 * The registry sanitizer rebuilds every known key (falling back to its
+	 * default), so the result is a full replacement rather than a merge: keys the
+	 * file omits are reset to their default instead of keeping the old value.
+	 * Unknown keys are discarded. Attribute, term and per-product swatch data live
+	 * in meta and are not touched.
+	 *
+	 * @param \WP_REST_Request $request Request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function import_settings( $request ) {
+		$input = $request->get_json_params();
+
+		if ( ! is_array( $input ) ) {
+			$input = json_decode( (string) $request->get_body(), true );
+		}
+
+		if ( ! is_array( $input ) ) {
+			return new \WP_Error(
+				'bpaswc_invalid_payload',
+				__( 'The imported data is not a settings object.', 'beplus-advanced-swatches-for-woocommerce' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$registry = beplus_advanced_swatches_for_woocommerce_container()->get( SettingsRegistry::class );
+		$clean    = $registry->sanitize_settings( $input );
+
+		update_option( $this->option_key, $clean );
+		beplus_advanced_swatches_for_woocommerce_reset_settings_cache();
+
+		return rest_ensure_response(
+			array(
+				'settings' => beplus_advanced_swatches_for_woocommerce_get_settings(),
+				'imported' => count( array_intersect_key( $input, $clean ) ),
+				'ignored'  => array_values(
+					array_diff( array_keys( $input ), array_keys( $clean ) )
+				),
+			)
+		);
 	}
 }

@@ -37,6 +37,12 @@ groups remain readable as a set.
 
 ### 2026-11-06
 
+- [x] **Settings export/import (Tools tab).** The settings screen has a new **Tools**
+      tab: export the global option as JSON (copy or download, rendered server-side) and
+      import it back via `POST /settings/import`. Import replaces the option through
+      `sanitize_settings()`, so omitted keys fall back to defaults and unknown keys are
+      reported as ignored. Only global settings are included — attribute options, term
+      meta and `_bpaswc_swatch_config` are untouched. See `DECISIONS.md` D-020.
 - [x] **Unavailable swatches stay interactive (D-019).** Dimmed/out-of-stock swatches no
       longer use `pointer-events: none`; their tooltip shows on hover/focus and the text
       gains an `– Out of stock` suffix (referenced by `aria-describedby`). On the single

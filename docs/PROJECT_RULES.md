@@ -2,12 +2,13 @@
 
 Normative constraints for this repository. **Workflow and commands** live in
 [`CONTRIBUTING.md`](CONTRIBUTING.md); session rules, environment traps and the
-append-only task log live in root [`AGENTS.md`](../AGENTS.md).
+rules live in root [`AGENTS.md`](../AGENTS.md); the append-only task log lives in [`TASK_LOG.md`](TASK_LOG.md).
 
 ## Source of truth
 
-- Root `AGENTS.md` is authoritative and **append-only** — never rewrite or remove a
-  past task entry.
+- Root `AGENTS.md` is authoritative. Its §3 rolling summary may drop the oldest
+  **summary** line; the archived entries in `TASK_LOG.md` are append-only —
+  never rewrite or remove a past task entry.
 - If `AGENTS.md`, a `docs/*` file and a skill disagree, `AGENTS.md` wins; fix the
   loser in the same change.
 - Never revert, reformat, or delete work in a dirty tree unless explicitly asked.

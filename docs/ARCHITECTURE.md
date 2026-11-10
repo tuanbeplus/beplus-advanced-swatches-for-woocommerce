@@ -64,7 +64,7 @@ Do **not** reintroduce `filter: blur()` — it was removed at the user's request
 | Path | Responsibility |
 | --- | --- |
 | `src/Core/` | bootstrap, container, assets, hook names |
-| `src/Settings/` | settings page, defaults, sanitation |
+| `src/Settings/` | settings page (tabs: General, Single Product, Product Loop, Styling, Tools), defaults, sanitation, settings export/import UI |
 | `src/Swatches/` | data provider, rendering, tooltip, type registry |
 | `src/Swatches/Types/` | button, color, multi-color, image, select renderers |
 | `src/Frontend/` | product-page and loop integration |
@@ -124,6 +124,21 @@ Saving happens in two ways, both routed through `ProductEditor::persist_swatch_c
 The endpoint requires the `edit_product` capability for the target product. Empty payloads delete the config meta, mirroring a normal save with the panel empty.
 
 The panel markup is built by `ProductEditor::get_panel_html()`, which is shared by the initial page render and the **GET** variant of the same REST route. After WooCommerce saves the Attributes tab it fires `woocommerce_attributes_saved`; the admin script listens for it and re-fetches the panel so newly added/removed option values appear without a page reload.
+
+## Settings export / import (Tools tab)
+
+`SettingsRegistry` renders a **Tools** tab with two cards: export (read-only
+JSON of the global option plus copy/download buttons) and import (file picker or
+paste, then `POST /beplus-advanced-swatches-for-woocommerce/v1/settings/import`).
+`SettingsController::import_settings()` runs the posted payload through
+`sanitize_settings()`, which rebuilds every key and defaults anything missing, so
+an import is a full replacement. `admin/js/src/settings.js` (`initToolsTab()`)
+validates the JSON client-side, asks for confirmation, posts with `X-WP-Nonce`,
+and reloads on `?bpaswc_tab=tools` so the other panels show the new values.
+
+Only the global option is included. Attribute options, term meta and
+`_bpaswc_swatch_config` are excluded on purpose (see D-020). The panel sits inside
+the `options.php` form, so its controls must never carry a `name` attribute.
 
 ## Swatch Overview (read-only)
 

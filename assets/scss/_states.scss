@@ -121,7 +121,7 @@
 // selected. A "help" cursor signals "hover for details" without promising a
 // click action.
 .bpaswc-swatch-item--disabled[aria-disabled='true'] {
-	cursor: help;
+	cursor: default;
 }
 
 // The diagonal cross-out line above is the default "cross" style; the

@@ -302,6 +302,17 @@ class AssetLoader extends AbstractModule {
 					'saving'        => __( 'Saving…', 'beplus-advanced-swatches-for-woocommerce' ),
 					'swatchesSaved' => __( 'Swatches saved.', 'beplus-advanced-swatches-for-woocommerce' ),
 					'invalidProduct' => __( 'Save the product once before syncing swatches.', 'beplus-advanced-swatches-for-woocommerce' ),
+					// Tools tab (export / import).
+					'copied'          => __( 'Copied to clipboard.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'copyFailed'      => __( 'Could not copy automatically — select the JSON and copy it manually.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importEmpty'     => __( 'Paste the settings JSON or choose a file first.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importInvalid'   => __( 'That is not valid JSON.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importNotObject' => __( 'The JSON must be a settings object, not an array or a single value.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importConfirm'   => __( 'Import these settings? The current global settings will be replaced.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importing'       => __( 'Importing…', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importDone'      => __( 'Settings imported.', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importIgnored'   => __( 'Ignored unknown keys:', 'beplus-advanced-swatches-for-woocommerce' ),
+					'importFailed'    => __( 'Import failed.', 'beplus-advanced-swatches-for-woocommerce' ),
 				),
 			)
 		);

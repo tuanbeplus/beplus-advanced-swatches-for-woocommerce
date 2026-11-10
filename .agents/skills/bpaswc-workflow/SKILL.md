@@ -1,6 +1,6 @@
 ---
 name: Beplus Swatches — Working Rules
-description: Use when starting any task in the beplus-advanced-swatches-for-woocommerce plugin (fix, feature, review, refactor) and before building, committing or reporting back. Enforces the repository's mandatory workflow from AGENTS.md — read it first, never build/commit/push unless asked, keep the dev watcher running, append the task log, and keep the docs in sync.
+description: Use when starting any task in the beplus-advanced-swatches-for-woocommerce plugin (fix, feature, review, refactor) and before building, committing or reporting back. Enforces the repository's mandatory workflow from AGENTS.md — read it first, never build/commit/push unless asked, keep the dev watcher running, append the task log to docs/TASK_LOG.md, and keep the docs in sync.
 ---
 
 # Working rules
@@ -42,8 +42,9 @@ before anything is committed or released.
 
 1. Run the relevant checks (see `bpaswc-verify`): `php -l` on changed PHP,
    ESLint and Stylelint on changed JS/SCSS.
-2. Append a **new dated entry at the bottom** of the `AGENTS.md` Task Log using
-   the template in §2 of that file. Never rewrite or delete old entries. State
+2. Append a **new dated entry at the bottom** of `docs/TASK_LOG.md` using the
+   template in `AGENTS.md` §2, then add a one-line summary to `AGENTS.md` §3.
+   Never rewrite or delete old entries. State
    what changed, why, how it was verified, and the follow-ups. Say explicitly
    whether compiled assets changed and in which mode (dev watch vs production
    build).
@@ -66,7 +67,17 @@ before anything is committed or released.
 
 ## 5. Useful entry points
 
-- Task log and environment traps: `AGENTS.md`.
+- Rules, environment traps and current state: `AGENTS.md`.
+- Full task history (read only when needed): `docs/TASK_LOG.md`.
+
+## Context discipline
+
+Tool output is permanent: it is re-sent on every later turn. Keep it small.
+
+- Never print a whole file, HTML page, JSON dump or `git diff`. Print assertions,
+  counts (`grep -c`) or a filtered projection (`jq`, `python`).
+- Read only the line range you need (`offset`/`limit`), not a whole large file.
+- Load at most one or two skills per task, and prefer a new session per task.
 - Architecture and request flows: `docs/ARCHITECTURE.md`.
 - Rules and constraints: `docs/PROJECT_RULES.md`, `docs/CONTRIBUTING.md`.
 - Build/lint commands: the `bpaswc-assets-build` skill.
