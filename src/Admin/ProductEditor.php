@@ -10,7 +10,7 @@ namespace BeplusAdvancedSwatchesForWoocommerce\Admin;
 
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
 use BeplusAdvancedSwatchesForWoocommerce\Swatches\ColorPattern;
-
+use BeplusAdvancedSwatchesForWoocommerce\Admin\TermMeta;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -95,6 +95,11 @@ class ProductEditor extends AbstractModule {
 			}
 		}
 
+		// Track whether any attribute resolves to the Image type, so the image
+		// help notice can be rendered visible on first paint (and after the
+		// panel is re-rendered over AJAX) instead of waiting for JS.
+		$has_image_type = false;
+
 		ob_start();
 		?>
 			<?php if ( empty( $variation_attributes ) ) : ?>
@@ -130,10 +135,19 @@ class ProductEditor extends AbstractModule {
 						$attr_label    = wc_attribute_label( $attr_name, $product );
 						$attr_key      = sanitize_title( $attr_name );
 						$saved_attr    = $saved_attrs[ $attr_name ] ?? $saved_attrs[ $attr_key ] ?? array();
-						$current_type  = $saved_attr['type'] ?? 'default';
-						$current_shape = $saved_attr['shape'] ?? 'default';
-						$current_size  = absint( $saved_attr['size'] ?? 0 );
-						$attr_layout   = $attr_obj->is_taxonomy()
+						$current_type     = $saved_attr['type'] ?? 'default';
+						$current_shape    = $saved_attr['shape'] ?? 'default';
+						$current_size     = absint( $saved_attr['size'] ?? 0 );
+
+						// The "Override swatch settings" toggle only applies to a
+						// global (taxonomy) attribute: its primary setup lives on the
+						// attribute / term screens, so the product needs an opt-in to
+						// override it. A custom product attribute exists only on this
+						// product, so the card is always open (and always saved as
+						// overridden) — there is nothing to opt in to.
+						$is_global_attr   = $attr_obj->is_taxonomy();
+						$override_terms   = $is_global_attr ? ! empty( $saved_attr['override_terms'] ) : true;
+						$attr_layout     = $attr_obj->is_taxonomy()
 							? AttributeConfig::get_multicolor_layout_for_taxonomy( $attr_name )
 							: ColorPattern::normalize_layout( (string) ( $settings['multicolor_layout'] ?? ColorPattern::DEFAULT_LAYOUT ) );
 
@@ -147,25 +161,38 @@ class ProductEditor extends AbstractModule {
 							$loop_visible = true;
 						}
 
+						// Resolve the inherited type (attribute taxonomy → global
+						// setting) separately from the product override, so the
+						// admin script can restore it when "Inherit Default" is
+						// selected again after choosing another type.
+						$inherited_type = $attr_obj->is_taxonomy()
+							? AttributeConfig::get_swatch_type_for_taxonomy( $attr_name )
+							: (string) ( $settings['swatch_default_type'] ?? 'select' );
+						if ( ! in_array( $inherited_type, array( 'image', 'color', 'multicolor', 'button', 'select' ), true ) ) {
+							$inherited_type = 'select';
+						}
+
 						// Resolve the effective swatch type so the correct column shows on load.
-						$effective_type = $current_type;
-						if ( 'default' === $effective_type && $attr_obj->is_taxonomy() ) {
-							$effective_type = AttributeConfig::get_swatch_type_for_taxonomy( $attr_name );
-						}
-						if ( 'default' === $effective_type ) {
-							$effective_type = (string) ( $settings['swatch_default_type'] ?? 'select' );
-						}
+						$effective_type = ( 'default' === $current_type ) ? $inherited_type : $current_type;
 						if ( ! in_array( $effective_type, array( 'image', 'color', 'multicolor', 'button', 'select' ), true ) ) {
 							$effective_type = 'select';
 						}
+						if ( 'image' === $effective_type ) {
+							$has_image_type = true;
+						}
 
-						// Resolve options for this attribute.
-						$options = array();
+						// Resolve options for this attribute. For global attributes we
+						// also collect the term-level label (the site-wide default for
+						// text types), so the input placeholder shows what the option
+						// will render as when the product override is left empty.
+						$options     = array();
+						$term_labels = array();
 						if ( $attr_obj->is_taxonomy() ) {
 							$terms = $attr_obj->get_terms();
 							if ( is_array( $terms ) ) {
 								foreach ( $terms as $term ) {
 									$options[ $term->slug ] = $term->name;
+									$term_labels[ $term->slug ] = (string) get_term_meta( $term->term_id, TermMeta::META_LABEL, true );
 								}
 							}
 						} else {
@@ -180,9 +207,17 @@ class ProductEditor extends AbstractModule {
 							}
 						}
 						?>
-						<div class="bpaswc-attr-card" data-bpaswc-effective="<?php echo esc_attr( $effective_type ); ?>">
+						<div class="bpaswc-attr-card<?php echo $override_terms ? ' bpaswc-override-on' : ''; ?>" data-bpaswc-effective="<?php echo esc_attr( $effective_type ); ?>" data-bpaswc-inherited="<?php echo esc_attr( $inherited_type ); ?>">
 							<div class="bpaswc-attr-card__title">
 								<strong><?php echo esc_html( $attr_label ); ?></strong>
+								<?php if ( $is_global_attr ) : ?>
+								<label class="bpaswc-attr-card__override-label" for="bpaswc-attr-override-<?php echo esc_attr( $attr_key ); ?>" title="<?php echo esc_attr__( 'Open this card to override the global swatch settings (type, shape, size, loop visibility and per-option image / color / label) for this product only.', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+									<input type="checkbox" id="bpaswc-attr-override-<?php echo esc_attr( $attr_key ); ?>" class="bpaswc-override-terms-toggle" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][override_terms]" value="1" <?php checked( $override_terms ); ?>>
+									<span><?php echo esc_html__( 'Override swatch settings for this attribute', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
+								</label>
+								<?php else : ?>
+								<input type="hidden" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][override_terms]" value="1">
+								<?php endif; ?>
 								<span class="bpaswc-attr-card__badge">
 									<?php echo $attr_obj->is_taxonomy() ? esc_html__( 'Global Attribute', 'beplus-advanced-swatches-for-woocommerce' ) : esc_html__( 'Custom Product Attribute', 'beplus-advanced-swatches-for-woocommerce' ); ?>
 								</span>
@@ -225,6 +260,7 @@ class ProductEditor extends AbstractModule {
 									<thead>
 										<tr>
 											<th><?php echo esc_html__( 'Option / Value', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+											<th class="bpaswc-col bpaswc-col--label"><?php echo esc_html__( 'Swatch Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 											<th class="bpaswc-col bpaswc-col--image"><?php echo esc_html__( 'Swatch Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 											<th class="bpaswc-col bpaswc-col--color"><?php echo esc_html__( 'Swatch Color', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
 											<th class="bpaswc-col bpaswc-col--multicolor"><?php echo esc_html__( 'Swatch Colors', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
@@ -238,6 +274,8 @@ class ProductEditor extends AbstractModule {
 											$image_id  = absint( $term_data['image_id'] ?? 0 );
 											$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : ( $term_data['image_url'] ?? '' );
 											$color     = $term_data['color'] ?? '';
+											$label     = (string) ( $term_data['label'] ?? '' );
+											$label_hint = $term_labels[ $opt_slug ] ?? '';
 											$colors    = ColorPattern::normalize_colors( $term_data['colors'] ?? array() );
 											$base      = ! empty( $colors ) ? $colors[0] : '';
 											$gradient  = count( $colors ) > 1 ? ColorPattern::build( $colors, $attr_layout ) : '';
@@ -245,9 +283,9 @@ class ProductEditor extends AbstractModule {
 											<tr>
 												<td class="bpaswc-term-name">
 													<strong><?php echo esc_html( $opt_name ); ?></strong>
-													<?php if ( $opt_slug !== $opt_name ) : ?>
-														<br><small class="description"><?php echo esc_html( $opt_slug ); ?></small>
-													<?php endif; ?>
+												</td>
+												<td class="bpaswc-col bpaswc-col--label">
+													<input type="text" class="bpaswc-term-label" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][label]" value="<?php echo esc_attr( $label ); ?>" placeholder="<?php echo esc_attr( '' !== $label_hint ? $label_hint : $opt_name ); ?>" autocomplete="off">
 												</td>
 												<td class="bpaswc-col bpaswc-col--image">
 													<div class="bpaswc-term-media">
@@ -271,8 +309,43 @@ class ProductEditor extends AbstractModule {
 												</td>
 												<td class="bpaswc-col bpaswc-col--multicolor">
 													<div class="bpaswc-multicolor-cell">
-														<input type="text" class="regular-text bpaswc-multicolor-input" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][colors]" value="<?php echo esc_attr( implode( ', ', $colors ) ); ?>" placeholder="#ff0000, #00ff00, #0000ff">
-														<span class="bpaswc-multicolor-preview" style="background-color:<?php echo esc_attr( $base ); ?>; background-image:<?php echo esc_attr( $gradient ); ?>;" aria-hidden="true"></span>
+														<div class="bpaswc-colors-repeater bpaswc-colors-repeater--product"
+															data-min="0"
+															data-max="<?php echo esc_attr( (string) ColorPattern::MAX_COLORS ); ?>">
+															<?php
+															$seed = $colors;
+															foreach ( $seed as $hex ) :
+															?>
+															<div class="bpaswc-color-row">
+																<input type="text" class="bpaswc-color-picker"
+																	name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][colors][]"
+																	value="<?php echo esc_attr( $hex ); ?>"
+																	data-default-color="">
+																<button type="button" class="button-link bpaswc-remove-color">
+																	<?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+																</button>
+															</div>
+															<?php endforeach; ?>
+															<template class="bpaswc-color-row-template">
+																<div class="bpaswc-color-row">
+																	<input type="text" class="bpaswc-color-picker"
+																		name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][terms][<?php echo esc_attr( $opt_slug ); ?>][colors][]"
+																		value="#000000"
+																		data-default-color="">
+																	<button type="button" class="button-link bpaswc-remove-color">
+																		<?php echo esc_html__( 'Remove', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+																	</button>
+																</div>
+															</template>
+														</div>
+														<p class="bpaswc-multicolor-actions">
+															<button type="button" class="button button-small bpaswc-add-color">
+																<?php echo esc_html__( '+ Add color', 'beplus-advanced-swatches-for-woocommerce' ); ?>
+															</button>
+															<span class="bpaswc-multicolor-preview"
+																style="background-color:<?php echo esc_attr( $base ); ?>; background-image:<?php echo esc_attr( $gradient ); ?>;"
+																aria-hidden="true"></span>
+														</p>
 													</div>
 												</td>
 											</tr>
@@ -292,7 +365,7 @@ class ProductEditor extends AbstractModule {
 				</div>
 			<?php endif; ?>
 
-			<div class="bpaswc-product-notice bpaswc-product-notice--tip">
+			<div class="bpaswc-product-notice bpaswc-product-notice--tip" data-bpaswc-tip="image" style="<?php echo $has_image_type ? '' : 'display:none;'; ?>">
 				<div class="bpaswc-product-notice__icon">
 					<span class="dashicons dashicons-lightbulb"></span>
 				</div>
@@ -375,6 +448,10 @@ class ProductEditor extends AbstractModule {
 				// Per-product loop visibility for this attribute (checked = yes).
 				$attr_loop = isset( $attr_payload['loop'] ) ? 'yes' : 'no';
 
+				// Whether per-option data (image/color/colors) may be edited for
+				// types whose terms table is normally hidden (button/select).
+				$attr_override_terms = ! empty( $attr_payload['override_terms'] ) ? '1' : '0';
+
 				$terms_data = array();
 				if ( ! empty( $attr_payload['terms'] ) && is_array( $attr_payload['terms'] ) ) {
 					foreach ( $attr_payload['terms'] as $term_slug => $term_payload ) {
@@ -389,22 +466,25 @@ class ProductEditor extends AbstractModule {
 						$colors     = ColorPattern::normalize_colors( is_array( $raw_colors ) || is_string( $raw_colors ) ? $raw_colors : array() );
 						$image_id   = isset( $term_payload['image_id'] ) ? absint( $term_payload['image_id'] ) : 0;
 						$image_url  = isset( $term_payload['image_url'] ) ? esc_url_raw( (string) $term_payload['image_url'] ) : '';
+						$label      = isset( $term_payload['label'] ) ? sanitize_text_field( (string) $term_payload['label'] ) : '';
 
 						$terms_data[ $slug_clean ] = array(
 							'image_id'  => $image_id,
 							'image_url' => $image_url,
 							'color'     => $color,
 							'colors'    => $colors,
+							'label'     => $label,
 						);
 					}
 				}
 
 				$attributes_data[ $attr_clean ] = array(
-					'type'  => $attr_type,
-					'shape' => $attr_shape,
-					'size'  => $attr_size,
-					'loop'  => $attr_loop,
-					'terms' => $terms_data,
+					'type'           => $attr_type,
+					'shape'          => $attr_shape,
+					'size'           => $attr_size,
+					'loop'           => $attr_loop,
+					'override_terms' => $attr_override_terms,
+					'terms'          => $terms_data,
 				);
 			}
 		}

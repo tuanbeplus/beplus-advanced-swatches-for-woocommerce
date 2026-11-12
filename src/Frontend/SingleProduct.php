@@ -36,6 +36,10 @@ class SingleProduct extends AbstractModule {
 
 		add_filter( 'woocommerce_dropdown_variation_attribute_options_html', array( $this, 'filter_dropdown_html' ), 10, 2 );
 
+		// Select Dropdown type keeps WooCommerce's native <select>; rewrite each
+		// option label so the per-product "Swatch Label" text is what shoppers read.
+		add_filter( 'woocommerce_variation_option_name', array( $this, 'filter_variation_option_name' ), 10, 4 );
+
 		// WooCommerce's block Product Gallery hides product images that are not
 		// part of the selected variation's image list; keep them all visible.
 		add_filter( 'render_block', array( $this, 'preserve_gallery_images' ), 10, 2 );
@@ -210,6 +214,44 @@ class SingleProduct extends AbstractModule {
 		}
 
 		return $hidden_select . $wrapper;
+	}
+
+	/**
+	 * Rewrite a native variation `<option>` label with the product's swatch label.
+	 *
+	 * Only the Select Dropdown type actually shows WooCommerce's native select
+	 * (other types hide it), but the filter is type-agnostic: it returns the
+	 * stored label whenever the admin set one, and the original name otherwise.
+	 * Skipped outside a variable product context (e.g. cart item data) where the
+	 * per-product config does not apply.
+	 *
+	 * @param string               $name      Option label.
+	 * @param \WP_Term|string|null $option    Term object for taxonomy attributes, option text otherwise.
+	 * @param string               $attribute Attribute name.
+	 * @param \WC_Product|null     $product   Product being rendered.
+	 * @return string
+	 */
+	public function filter_variation_option_name( $name, $option, $attribute, $product ) {
+		if ( ! $product instanceof \WC_Product || ! $product->is_type( 'variable' ) ) {
+			return $name;
+		}
+
+		// Taxonomy attributes pass the WP_Term (slug matters); custom attributes
+		// pass NULL and put the option text in $name.
+		if ( $option instanceof \WP_Term ) {
+			$option_value = (string) $option->slug;
+		} else {
+			$option_value = '' !== (string) $option ? (string) $option : (string) $name;
+		}
+
+		if ( '' === $option_value ) {
+			return $name;
+		}
+
+		$provider = $this->container->get( SwatchDataProvider::class );
+		$label    = $provider->get_option_label( $product->get_id(), (string) $attribute, $option_value );
+
+		return '' !== $label ? $label : $name;
 	}
 
 	/**

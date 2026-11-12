@@ -75,12 +75,19 @@ class SelectSwatch extends AbstractSwatchType {
 		);
 
 		foreach ( $terms as $term ) {
+			// A per-product label override replaces the visible option text; the
+			// value stays the real slug so the form keeps submitting valid data.
+			$term_label = isset( $term['label'] ) ? trim( (string) $term['label'] ) : '';
+			if ( '' === $term_label ) {
+				$term_label = (string) ( $term['name'] ?? '' );
+			}
+
 			$html .= sprintf(
 				'<option value="%s"%s%s>%s</option>',
 				esc_attr( $term['slug'] ?? '' ),
 				! empty( $term['selected'] ) ? ' selected="selected"' : '',
 				! empty( $term['disabled'] ) ? ' disabled="disabled"' : '',
-				esc_html( $term['name'] ?? '' )
+				esc_html( $term_label )
 			);
 		}
 

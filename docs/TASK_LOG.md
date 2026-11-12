@@ -595,3 +595,340 @@
   - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build via webpack).
 - **Verification:** `php -l` both PHP files — no syntax errors. Webpack compiled successfully (356 ms, no warnings).
 - **Notes / follow-ups:** YouTube video IDs are empty strings (`''`) — replace each `self::youtube( '', '...' )` call in `DocumentsTab.php` with the real 11-character YouTube video ID once videos are uploaded. Nothing committed; assets are a development build.
+
+### 2026-11-10 — Docs tab: spacing/font polish + table scroll fix + FAQ rewrite
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Tăng spacing và font size cho content trong tab Documentation; fix table bị cắt không scroll ngang được; đổi FAQ headings sang dạng câu hỏi.
+- **Changed:**
+  - `admin/scss/admin.scss` — Tăng font sizes (body 13→13.5px, acc header 13.5→14px, section title 16→17px, table 12.5→13px, v.v.); tăng spacing (section padding 22→26px, acc body padding 16→20px, p margin 10→14px, li margin 4→6px); thêm `.bpaswc-docs__table-wrap` scroll wrapper với custom scrollbar; bỏ `overflow:hidden` trên `.bpaswc-docs__accordion` (gây clip table), chuyển xuống `__acc-body`; thêm `border-radius` cho acc header và body riêng; `word-break: break-all` cho code trong table; cải thiện responsive breakpoint 900→960px với TOC mobile dạng tag pills.
+  - `src/Settings/DocumentsTab.php` — Bọc tất cả `<table>` vào `<div class="bpaswc-docs__table-wrap">`; thêm soft-break trong hook names dài (e.g. `beplus_advanced_swatches .swatch_html`); đổi 6/8 FAQ headings từ statements sang câu hỏi dạng "Why…?" / "How…?" / "Can…?".
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` — no syntax errors. Webpack compiled successfully (no warnings).
+- **Notes / follow-ups:** User ran production build và push git sau task này.
+
+### 2026-11-10 — Docs tab: 2-level TOC with L2 accordion children
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Thêm level 2 vào TOC sidebar — mỗi section L1 có children là các accordion items; click L2 tự mở accordion và scroll tới; scroll-spy track cả L1 lẫn L2.
+- **Changed:**
+  - `src/Settings/DocumentsTab.php` — `sections()` thêm `children[]` array cho mỗi section (id + label khớp với accordion content_key); TOC HTML render `<ol class="bpaswc-docs__toc-children">` lồng trong L1 `<li>`; link L2 dùng `href="#bpaswc-acc-btn-{id}"` với `data-bpaswc-toc-child` và `data-bpaswc-toc-parent`; `accordion()` thêm `id="bpaswc-acc-btn-{key}"` lên button và `data-bpaswc-acc` lên wrapper.
+  - `admin/js/src/settings.js` — Tách thành 2 IntersectionObserver độc lập (L1 observe section, L2 observe acc button); `setTocActive(sectionId, childId)` helper đồng bộ highlight + `is-expanded`; click L2 mở accordion rồi scroll sau 220ms; L2 spy chỉ fire khi accordion đang mở (`aria-expanded="true"`).
+  - `admin/scss/admin.scss` — Thêm `__toc-children` (ẩn mặc định, hiện khi `__toc-item.is-expanded`), `__toc-link--l1` vs `__toc-link--l2` tách riêng (L2: 12px, no badge, active dùng dot bullet); `__toc-num` badge chỉ active trên L1.
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` — no syntax errors. Webpack compiled successfully (353 ms, no warnings).
+- **Notes / follow-ups:** Chưa committed. Dev watcher đang chạy — assets là development build.
+
+### 2026-11-10 — Lint fix: 3 stylelint errors in admin.scss (docs tab styles)
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Fix 3 stylelint errors introduced by the docs tab spacing task (missed lint check before logging).
+- **Changed:**
+  - `admin/scss/admin.scss` — Added blank line before 2 `//` comments (`scss/double-slash-comment-empty-line-before`); collapsed `padding: 16px 16px` → `padding: 16px` (`shorthand-property-no-redundant-values`).
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `stylelint "admin/scss/admin.scss"` → 0 errors. `eslint "admin/js/src/settings.js"` → 0 errors. Webpack compiled successfully (339 ms).
+- **Notes / follow-ups:** Also added D-021 to `docs/DECISIONS.md` (missed in earlier tasks). Workflow rule: always run `php -l`, ESLint, and Stylelint **before** appending to TASK_LOG.
+
+### 2026-11-10 — Docs tab TOC: L2 always open, remove active dot
+- **Agent:** claude-sonnet-4-6
+- **Goal:** TOC L1 items luôn hiển thị L2 children (không cần expand/collapse); xóa dot bullet khi L2 active.
+- **Changed:**
+  - `admin/scss/admin.scss` — `__toc-children`: `display: none` → `display: block` (always visible), xóa rule `__toc-item.is-expanded > __toc-children`; xóa `::before` dot pseudo-element khỏi `__toc-link--l2.is-active`.
+  - `admin/js/src/settings.js` — Xóa toàn bộ `is-expanded` toggle khỏi `setTocActive()` và L1 IntersectionObserver callback; đơn giản hoá L1 observer còn highlight L1 link + clear stale L2.
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** ESLint + Stylelint → 0 errors. Webpack compiled successfully (345 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-10 — Docs tab TOC: scrollable, wider, compact
+- **Agent:** claude-sonnet-4-6
+- **Goal:** TOC quá cao bị che khuất — thêm scroll dọc, mở rộng TOC, style mảnh đẹp hơn.
+- **Changed:**
+  - `admin/scss/admin.scss` — Grid column tăng 224px → 256px; `__toc` dùng `display:flex; flex-direction:column; max-height:calc(100vh - 80px); overflow:hidden` để clip góc bo; `__toc-title` tách thành flex item cố định có border-bottom; `__toc-list` thành flex item cuộn (`overflow-y:auto; overscroll-behavior:contain`) với webkit scrollbar 4px mảnh + Firefox `scrollbar-width:thin`; compact padding cho L1 (6px 8px), L2 (4px 7px), font sizes nhỏ gọn hơn (L1: 12.5px, L2: 11.5px, badge: 19px/10.5px).
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint + ESLint → 0 errors. Webpack compiled successfully (339 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-10 — Docs tab TOC scroll-spy: rewrite to position-based approach
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Scroll-spy L1/L2 không chính xác — bỏ qua section, active sớm khi section mới lộ 1 chút ở bottom.
+- **Root cause:** `rootMargin: '-5% 0px -60% 0px'` + `threshold: 0` chỉ dùng `isIntersecting: true`, không handle scroll ngược; với section to nhiều accordion thì trigger không ổn định.
+- **Changed:**
+  - `admin/js/src/settings.js` — Bỏ hoàn toàn `rootMargin` trick. Thay bằng approach position-based: dùng `Map<Element, top>` lưu `boundingClientRect.top` của tất cả sections và accordion buttons; `updateToc()` chọn element có `top <= 30% viewport height` và lớn nhất (= heading vừa qua ngưỡng 30% từ trên) — đúng cả 2 chiều scroll. IntersectionObserver vẫn dùng để trigger update khi elements vào/ra viewport; bổ sung `scroll` listener với `requestAnimationFrame` throttle để update liên tục mid-scroll. L2 chỉ xét accordion buttons đang mở (`aria-expanded="true"`) trong section đang active.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** ESLint → 0 errors. Webpack compiled successfully (359 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-10 — Docs tab TOC: fix click vs scroll-spy conflict (spy lock)
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Click active và scroll active L2 bị chồng chéo — click set active xong scroll-spy `updateToc()` ghi đè ngay lập tức.
+- **Root cause:** `scroll` listener + rAF chạy song song với jQuery `.animate()` do click; `updateToc()` không biết đang trong programmatic scroll nên override active state.
+- **Changed:**
+  - `admin/js/src/settings.js` — Thêm `spyLock` pattern: `lockSpy(ms)` set timer, `spyLocked()` check; `updateToc()` early-return khi locked. L1 click lock 600ms (280ms scroll + buffer); L2 click lock 800ms (220ms slide + 280ms scroll + buffer). Lock đặt trước `setTocActive()` để đảm bảo không có race.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** ESLint → 0 errors. Webpack compiled successfully (417 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-10 — Docs TOC L2: highlight kể cả khi accordion đóng
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Scroll qua accordion đang đóng → L2 TOC không active vì filter `aria-expanded`.
+- **Changed:**
+  - `admin/js/src/settings.js` — Bỏ guard `aria-expanded !== 'true'` trong `filteredBtns` của `updateToc()`; L2 highlight theo scroll position bất kể accordion mở hay đóng; chỉ giữ filter theo section parent.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** ESLint → 0 errors. Webpack compiled successfully (367 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix multicolor picker repeater in ProductEditor
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Multicolor column trong product Swatches tab hiện text input thay vì color picker repeater.
+- **Root cause:** `ProductEditor.php` dòng 274 render `<input type="text" class="bpaswc-multicolor-input">` (comma-separated string) thay vì color picker repeater như `TermMeta.php`. Thêm vào đó JS `syncColorRepeaterState` và `bpaswc-add-color` click tìm `$addBtn` và `$repeater` qua `.bpaswc-term-field` — class không tồn tại trong product panel.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — Thay `<input type="text" bpaswc-multicolor-input>` bằng `bpaswc-colors-repeater--product` với color picker rows (seed từ saved colors hoặc 2 pickers mặc định), `<template>` row, và `<p class="bpaswc-multicolor-actions">` chứa button "+ Add color" và preview span. `name` đổi thành array `[colors][]` (tương thích `ColorPattern::normalize_colors()` đã xử lý cả array).
+  - `admin/js/src/settings.js` — `syncColorRepeaterState`: tìm `$addBtn` qua `.siblings('.bpaswc-multicolor-actions')` trước (product panel), fallback `.closest('.bpaswc-term-field')` (term screen). `bpaswc-add-color` click: tìm `$repeater` qua `.closest('.bpaswc-multicolor-actions').siblings(...)` trước, fallback `.bpaswc-term-field`.
+  - `admin/scss/admin.scss` — `.bpaswc-multicolor-cell` đổi sang `flex-direction:column`; thêm `.bpaswc-colors-repeater--product` và `.bpaswc-multicolor-actions` styles.
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint + Stylelint → 0 errors. Webpack compiled successfully (346 ms).
+- **Notes / follow-ups:** Save side đã OK — `persist_swatch_config` dùng `ColorPattern::normalize_colors()` handle cả array `[colors][]`. Chưa committed.
+
+### 2026-11-11 — ProductEditor multicolor: default 0 color rows
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Bỏ 2 default color rows, để trống — user tự add khi cần.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — `$seed = ! empty( $colors ) ? $colors : array( '#000000', '#000000' )` → `$seed = $colors`; khi chưa có data thì render 0 row.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint + Stylelint → 0 errors. Webpack compiled successfully (345 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: cannot remove color row in ProductEditor multicolor repeater
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Bug — không xóa được color row trong product panel.
+- **Root cause:** `data-min="2"` (từ `ColorPattern::MIN_COLORS`) trên repeater trong product panel khiến guard `count <= min` luôn block remove khi còn 2 row. Term screen cần min=2 (gradient cần ≥2 màu), nhưng product panel nên cho phép xóa hết. Thêm vào đó JS fallback `|| 2` nuốt giá trị `0` vì `parseInt("0") || 2 === 2`.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — `data-min="<?php echo ColorPattern::MIN_COLORS ?>"` → `data-min="0"` trên `.bpaswc-colors-repeater--product`.
+  - `admin/js/src/settings.js` — `parseInt(...) || 2` → `minRaw !== undefined ? parseInt(minRaw) : 2` ở cả `syncColorRepeaterState` và remove-color handler; đọc `data-min` trước, fallback 2 chỉ khi attribute không tồn tại.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint + Stylelint → 0 errors. Webpack compiled successfully (343 ms).
+- **Notes / follow-ups:** Term screen vẫn dùng `data-min="2"` → behavior không đổi. Chưa committed.
+
+### 2026-11-11 — Fix: multicolor preview not reset when all rows removed
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Xóa hết color rows nhưng preview span vẫn hiện màu cũ.
+- **Changed:**
+  - `admin/js/src/settings.js` — `syncColorRepeaterState`: khi `count === 0` reset `background-color` và `background-image` trên `.bpaswc-multicolor-preview` sibling.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** ESLint → 0 errors. Webpack compiled successfully (358 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: color picker broken layout in product multicolor repeater
+- **Agent:** claude-sonnet-4-6
+- **Goal:** WP color picker dropdown overflow ra ngoài và đẩy các row phía dưới.
+- **Root cause:** `.bpaswc-multicolor-cell` dùng `display:flex; flex-direction:column` khiến `wp-picker-holder` (absolute positioned bởi WP) bị neo vào flex container thay vì row; các row tiếp theo bị đẩy xuống dưới dropdown.
+- **Changed:**
+  - `admin/scss/admin.scss` — `.bpaswc-multicolor-cell` đổi sang `display:block`; `.bpaswc-colors-repeater--product` đổi sang `display:block`; `.bpaswc-color-row` dùng `display:flex` + `position:relative` để neo `wp-picker-holder` đúng vào từng row; thêm `wp-picker-container` và `wp-picker-holder` styles trong context product panel.
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint → 0 errors. Webpack compiled successfully (352 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: color picker dropdown clipped by bpaswc-attr-card overflow
+- **Agent:** claude-sonnet-4-6
+- **Goal:** WP color picker dropdown vẫn bị cắt và đè lên row dưới dù đã fix lần trước.
+- **Root cause:** `.bpaswc-attr-card` có `overflow: hidden` — tạo stacking context nhốt `wp-picker-holder` (absolute positioned) bên trong, không cho float ra ngoài dù có z-index cao. `position:relative` trên row không giải quyết được khi ancestor có `overflow:hidden`.
+- **Changed:**
+  - `admin/scss/admin.scss`:
+    - `.bpaswc-attr-card`: bỏ `overflow: hidden`; thay bằng border-radius trên `:first-child` và `:last-child` để giữ góc bo.
+    - `#bpaswc_swatches_panel`: thêm global `.wp-picker-holder { position:absolute; z-index:9999 }`.
+    - `.bpaswc-terms-table th, td`: thêm `overflow: visible` để picker thoát ra ngoài cell.
+    - `.bpaswc-color-row`: bỏ `position: relative` và `wp-picker-holder` override (không cần nữa).
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint → 0 errors. Webpack compiled successfully (354 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: box-sizing:border-box wildcard breaking WP color picker layout
+- **Agent:** claude-sonnet-4-6
+- **Goal:** `box-sizing: border-box` trên `* ` trong `#bpaswc_swatches_panel` override sizing của WP color picker, làm layout picker bị vỡ.
+- **Changed:**
+  - `admin/scss/admin.scss` — Giữ `*, *::before, *::after { box-sizing: border-box }`; thêm reset ngay sau: `.wp-picker-container`, `.wp-picker-container *`, `.wp-picker-holder`, `.wp-picker-holder *` → `box-sizing: content-box` để undo wildcard cho picker.
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint → 0 errors. Webpack compiled successfully (348 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: wp-picker-holder still in flow, pushes rows down in product panel
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Color picker dropdown vẫn chiếm không gian trong flex row, đẩy các row + Add color button xuống dưới.
+- **Root cause:** `.wp-picker-holder` trong `.wp-picker-container` không có `position:absolute` trong context product panel — nó nằm trong flow của flex container, chiếm không gian thật.
+- **Changed:**
+  - `admin/scss/admin.scss` — `.bpaswc-color-row .wp-picker-container`: thêm `position:relative`; `.wp-picker-holder` bên trong: `position:absolute; top:100%; left:0; z-index:9999; margin-top:2px` — dropdown float trên mọi thứ, không push layout.
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint → 0 errors. Webpack compiled successfully (351 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: color picker input misaligned in product panel color row
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Text input + Select Color button trong picker row bị cut/lệch bên trái.
+- **Root cause:** `.bpaswc-color-row` dùng `display:flex` — WP picker khi active inject `wp-picker-input-wrap` (display:inline) vào DOM, flex context xử lý khác với inline-block context mà term screen dùng. Flex làm sai layout của WP's own picker structure.
+- **Changed:**
+  - `admin/scss/admin.scss` — `.bpaswc-color-row` đổi sang `display:block; white-space:nowrap` (giống term screen); `wp-picker-container` vẫn `inline-block; position:relative`; input width đồng bộ `6.5em` với term screen; `.bpaswc-remove-color` dùng `inline-block; vertical-align:middle; margin-left:6px` thay vì flex gap.
+  - `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** Stylelint → 0 errors. Webpack compiled successfully (353 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Show image tip only when image swatch type is selected
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Tip "Swatch Image vs. Product Image" chỉ show khi có ít nhất 1 attribute được set type = image.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — Thêm `data-bpaswc-tip="image"` và `style="display:none;"` vào tip notice.
+  - `admin/js/src/settings.js` — Thêm `syncImageTip()`: check `.bpaswc-attr-card[data-bpaswc-effective="image"]` count > 0, toggle `[data-bpaswc-tip="image"]`; gọi sau mỗi type change (kể cả `default`) và on page load.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint → 0 errors. Webpack compiled successfully (363 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: multicolor preview not updating + Save Swatches missing colors
+- **Agent:** claude-sonnet-4-6
+- **Goal:** (1) Preview không update khi chọn màu. (2) Save Swatches không gửi colors — phải Update Product mới có.
+- **Root cause:**
+  - Save: `collectProductAttrConfig()` gặp path `['terms','red-white-black','colors','']` (empty key từ `[colors][]`) → `bucket[''] = value` ghi đè, chỉ lưu màu cuối.
+  - Preview: không có listener nào update `.bpaswc-multicolor-preview` khi color picker thay đổi.
+- **Changed:**
+  - `admin/js/src/settings.js`:
+    - `collectProductAttrConfig()`: thêm helper `setPath()` xử lý empty key `''` = PHP `[]` append bằng cách tìm parent và push vào array thay vì ghi đè.
+    - `initProductEditor()`: thêm `updateMulticolorPreview($repeater)` build `linear-gradient` từ tất cả picker values; listen `change` trên `.bpaswc-colors-repeater--product .bpaswc-color-picker`; trigger `change` sau add/remove color row.
+  - `admin/js/settings.js` — Rebuilt (development build).
+- **Verification:** ESLint → 0 errors. Webpack compiled successfully (359 ms).
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — Fix: Overview edit link no longer appends #bpaswc_swatches_panel hash
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Link Edit trong Swatch Overview tự scroll xuống và mở Swatches tab, làm lệch WooCommerce tab list.
+- **Changed:**
+  - `src/Admin/SwatchOverview.php` dòng 351 — bỏ `'#bpaswc_swatches_panel'` khỏi `$edit_url`; link giờ trỏ thẳng tới product edit page không có hash.
+- **Verification:** `php -l` → no errors. No JS changes needed.
+- **Notes / follow-ups:** Chưa committed.
+
+### 2026-11-11 — ProductEditor: "Override per-option data" checkbox for button/select types
+- **Agent:** claude-sonnet-4-6
+- **Goal:** button/select type không có table vì CSS ẩn nó; thêm checkbox "Override per-option data" trong card title để user có thể toggle table ra khi cần.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — Thêm `$override_terms` từ `$saved_attr['override_terms']`; thêm class `bpaswc-override-on` lên card khi saved; thêm `<label class="bpaswc-attr-card__override-label">` với `<input type="checkbox" class="bpaswc-override-terms-toggle" name="...[override_terms]">` vào card title.
+  - `admin/scss/admin.scss` — `button`/`select` effective type: đổi từ luôn ẩn table sang ẩn chỉ khi `:not(.bpaswc-override-on)`; thêm `.bpaswc-attr-card__override-label` pill style với `:has(input:checked)` active state.
+  - `admin/js/src/settings.js` — Thêm listener `change` trên `.bpaswc-override-terms-toggle` → toggle class `bpaswc-override-on` trên card.
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint + Stylelint → 0 errors. Webpack compiled successfully (345 ms).
+- **Notes / follow-ups:** `override_terms` được save qua REST (collectProductAttrConfig đã pick up checkboxes). Chưa committed.
+
+### 2026-11-11 — REDO: "Override per-option data" toggle was non-functional
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Làm lại task trước (checkbox override cho button/select) vì không đạt yêu cầu.
+- **Root cause (task trước sai ở đâu):**
+  1. **Không persist** — `persist_swatch_config()` chỉ lưu `type/shape/size/loop/terms`, bỏ qua `override_terms`. Checkbox bị mất trạng thái sau khi Save Swatches / Update sản phẩm → table lại ẩn.
+  2. **Checkbox hiện cho mọi type** — với color/image/multicolor table luôn hiện, nên checkbox vô nghĩa và gây hiểu nhầm (unchecked nhưng table vẫn hiện).
+  3. **Dùng `:has(input:checked)`** cho active state — không đồng bộ với class mà JS đang toggle, và phụ thuộc selector `:has()`.
+  4. **Vị trí** — checkbox nằm sau badge (badge `margin-left:auto`), không phải ngay bên phải title.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — `persist_swatch_config()` lưu thêm `'override_terms' => '1'|'0'`; markup: chuyển `<label class="bpaswc-attr-card__override-label">` lên ngay sau `<strong>` title (trước badge), thêm `title` tooltip và `<span>` bọc text.
+  - `admin/scss/admin.scss` — `.bpaswc-attr-card__override-label` mặc định `display:none`, chỉ `display:inline-flex` bên trong `.bpaswc-attr-card[data-bpaswc-effective='button'|'select']`; active state đổi sang `.bpaswc-attr-card.bpaswc-override-on .bpaswc-attr-card__override-label` (bỏ `:has()`); thêm hover state.
+  - `admin/js/src/settings.js` — Type-change handler: khi chuyển sang type khác button/select thì tự uncheck toggle + remove class (tránh lưu state rác); listener toggle giữ nguyên.
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint → 0 errors. Stylelint → 0 errors (đã merge duplicate selector). Webpack compiled successfully (382 ms). **Chưa test trên browser** (không chạy CDP).
+- **Notes / follow-ups:** `override_terms` là UI-only flag — `SwatchDataProvider` không đọc, nên frontend không đổi hành vi. Chưa committed.
+
+### 2026-11-11 — Override toggle v2: table closed by default for ALL types
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Sửa lại theo yêu cầu: mọi swatch type mặc định **đóng** bảng per-option; chỉ khi check toggle mới mở. Style + message của label giống checkbox "Display in the Products Archive / Loop".
+- **Changed:**
+  - `admin/scss/admin.scss` — thay rule chỉ áp cho button/select bằng `.bpaswc-attr-card:not(.bpaswc-override-on) .bpaswc-terms-table { display: none; }` (áp cho **mọi** type); `.bpaswc-attr-card__override-label` đổi từ pill sang checkbox phẳng giống control loop: `font-size:12px; font-weight:600; color:muted`, bỏ border/background/padding, hover/focus-within → accent; label luôn hiển thị (không còn ẩn theo type).
+  - `src/Admin/ProductEditor.php` — message đổi thành "Override per-option swatch data"; thêm `id` cho input + `for` trên label (a11y); giữ `title` tooltip.
+  - `admin/js/src/settings.js` — bỏ đoạn tự uncheck khi đổi type (toggle giờ áp dụng cho mọi type).
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint → 0 errors. Stylelint → 0 errors. Webpack compiled successfully (345 ms). Chưa test browser.
+- **Notes / follow-ups:** Term data trong table vẫn được submit khi bảng đóng (giữ dữ liệu cũ) — toggle thuần UI. `override_terms` vẫn được persist từ fix trước. Chưa committed.
+
+### 2026-11-11 — Override toggle: also collapse the controls row + clearer copy
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Card gọn hơn — ẩn cả `.bpaswc-attr-card__controls` khi chưa bật override; đổi message cho dễ hiểu.
+- **Changed:**
+  - `admin/scss/admin.scss` — trong `.bpaswc-attr-card:not(.bpaswc-override-on)` ẩn thêm `.bpaswc-attr-card__controls` (cùng `.bpaswc-terms-table`) và bỏ `border-bottom` của `.bpaswc-attr-card__title` để card collapsed không bị double border.
+  - `src/Admin/ProductEditor.php` — message "Override per-option swatch data" → "Override swatch settings for this attribute"; tooltip mô tả rõ phạm vi override (type, shape, size, loop, image/color per-option).
+  - `admin/js/settings.js`, `admin/css/admin.css` — Rebuilt (development build).
+- **Verification:** `php -l` → no errors. ESLint → 0 errors. Stylelint → 0 errors. Webpack compiled successfully (347 ms). Chưa test browser.
+- **Notes / follow-ups:** Collapsed card chỉ còn title + checkbox; mở ra mới thấy toàn bộ settings + bảng per-option. Chưa committed.
+
+### 2026-11-11 — Split SettingsRegistry by tab + exclude docs from dist
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Giảm chi phí đọc file (SettingsRegistry 1108 dòng) bằng cách tách markup từng tab; loại `docs/` khỏi zip phát hành.
+- **Changed:**
+  - `src/Settings/Tabs/GeneralTab.php` (281 dòng), `SingleTab.php` (67), `LoopTab.php` (114), `StylingTab.php` (239), `ToolsTab.php` (88) — **mới**, mỗi class `public static function render*()` giữ nguyên markup; `self::OPTION_KEY` → `SettingsRegistry::OPTION_KEY`.
+  - `src/Settings/SettingsRegistry.php` — 1108 → 447 dòng; chỉ còn menu/register_setting/defaults/sanitize/tab routing/page shell; panel gọi `GeneralTab::render_appearance()` … `ToolsTab::render()`.
+  - `.distignore` — thêm `docs` (log/decision nội bộ không ship kèm plugin).
+  - `docs/ARCHITECTURE.md` — ghi rõ nơi đặt markup từng tab.
+- **Verification:** `php -l` 6 file → OK. Render thật qua WP CLI (socket DB của Local): 6 panel, 6 nav tab, docs root, 1 form, save button; General 12 card, Tools 2 card, Docs 21 section. **md5 của HTML trang settings giống hệt bản trước refactor** (`1b3ad41…`) ⇒ output không đổi. Không sửa JS/SCSS → không cần rebuild.
+- **Notes / follow-ups:** `docs/` giờ bị loại khỏi dist; nếu release cần kèm tài liệu thì bỏ dòng đó. Chưa committed.
+
+### 2026-11-11 — Full audit of the product Swatches tab (runtime, not just syntax)
+- **Agent:** claude-sonnet-4-6
+- **Goal:** Rà toàn bộ settings/case của tab Swatches trên product edit, đảm bảo work và không còn issue.
+- **Method:** PHP CLI + DB thật của Local (socket), sản phẩm thật 1560/1489/1450/1419/1399; mọi thay đổi meta đều được restore.
+- **Verified (64 assertions, 0 fail):**
+  - Render: 2 card/attribute, checkbox override mỗi card có id riêng, controls + terms table, đủ 3 cột image/color/multicolor, repeater `data-min="0"`, `[colors][]`, `<template>`, add-color + preview, loop checkbox, image_id/url fields.
+  - Persist: type/shape/size/loop/override_terms/colors round-trip; `override_terms` = `1`/`0`; size rỗng → 0; size ngoài 12–120 → 0; type/shape lạ → `default`; payload rỗng → xoá meta.
+  - Save qua REST (`POST product-swatches/{id}`): guest bị chặn, admin OK, GET trả panel html, POST lưu đúng, GET sau đó thấy `bpaswc-override-on` + màu đã lưu.
+  - Save qua **Update product** (`woocommerce_process_product_meta`): thiếu nonce → không ghi; có nonce → lưu đúng; user không có quyền → không ghi.
+  - Serialize phía JS (`collectProductAttrConfig`) chạy chính hàm trong source: `colors` là array 3 phần tử, checkbox unchecked bị bỏ, field lạ bị bỏ.
+  - Ma trận 5 sản phẩm (taxonomy đôi, custom attribute, attribute 0 option): không warning/notice/deprecated.
+  - Edge: sản phẩm không có variation attributes → hiện notice empty-state, 0 card; sản phẩm chưa có config → mọi card đóng, không có màu cũ.
+- **Issues found & fixed:**
+  1. `ProductEditor::get_panel_html()` luôn render tip image với `style="display:none;"`; sau khi panel refresh qua AJAX (`woocommerce_attributes_saved`) tip ở lại trạng thái ẩn dù attribute là Image. Đã tính `$has_image_type` server-side và render style đúng ngay từ đầu.
+  2. Docblock `openDeepLinkedProductTab()` vẫn nói Swatch Overview chèn `#bpaswc_swatches_panel` (đã bỏ) — cập nhật lại.
+- **Changed:** `src/Admin/ProductEditor.php`, `admin/js/src/settings.js` (comment), `admin/js/settings.js` + `admin/css/admin.css` (dev rebuild).
+- **Not verified (honest):** tương tác chỉ có trong browser — click toggle, animation add/remove row, kéo color picker, media modal — không chạy được vì harness không đăng nhập được admin. Đã verify bằng contract markup + payload + logic thay thế.
+- **Notes / follow-ups:** (a) sản phẩm đã có sẵn per-term data giờ mở ở trạng thái đóng (đúng yêu cầu "default đóng hết"); data vẫn còn, chỉ ẩn. (b) Preview multicolor trong admin luôn dùng gradient trái→phải bất kể layout đã chọn — chỉ là hiển thị. (c) `override_terms` thuần UI: không tắt việc frontend dùng per-term data đã lưu. Chưa committed.
+
+### 2026-11-12 — Fix: tab Swatches hiện cột Image/Color sai với type Button/Select
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Slot `pa_size` đang để type `button` nhưng bảng per-option trên product edit vẫn hiện "Swatch Image" (Upload Image) và "Swatch Color" (color picker).
+- **Tái hiện (DB Local thật):** `pa_size` (attribute id 2) có `bpaswc_attr_type_2=button`; các sản phẩm 1419/1450/1489/1560 lưu `type=default` ⇒ card render `data-bpaswc-effective="button"`. Nguyên nhân: `admin.scss` chỉ ẩn cột cho `image`/`color`/`multicolor`; `button` và `select` không có rule nào nên mọi cột (trừ multi-color) vẫn hiện.
+- **Changed:**
+  - `admin/scss/admin.scss` — với `[data-bpaswc-effective='button']` và `'select'`: ẩn cả bảng per-option và hiện dòng gợi ý `.bpaswc-terms-note`; note cũng ẩn khi card đóng. Input vẫn nằm trong DOM nên đổi type qua lại không làm mất dữ liệu per-option đã lưu.
+  - `src/Admin/ProductEditor.php` — render `.bpaswc-terms-note`; tách `$inherited_type` (taxonomy → global) khỏi `$effective_type` và emit `data-bpaswc-inherited` trên card.
+  - `admin/js/src/settings.js` — chọn lại "Inherit Default" giờ khôi phục type kế thừa (trước đây `return` sớm nên giữ type vừa chọn) và re-init color picker khi type kế thừa là color.
+  - `admin/css/admin.css`, `admin/js/settings.js` — **dev rebuild** từ watcher (chưa phải production build).
+- **Verification:** `php -l` OK; ESLint + Stylelint OK. Render `get_panel_html(1489)` thật (2 card, Size = button), mở bằng Chrome headless và đọc computed style cho 9 trạng thái × 2 card: button/select → table `none` + note `block`; image → chỉ cột image; color → chỉ cột color; multicolor → chỉ cột colors; chọn "Inherit Default" trả đúng type kế thừa; card đóng → table + note `none`. 0 sai.
+- **Notes / follow-ups:** Chưa verify trong admin đã đăng nhập (harness không có session admin) — đã chạy chính handler JS của source trên markup render thật. Dữ liệu per-option cũ (vd. product 1489 còn 4 term) vẫn được giữ. Nếu muốn giữ danh sách option (chỉ ẩn 2 cột thay vì ẩn cả bảng) thì sửa rule CSS, không ảnh hưởng dữ liệu.
+
+### 2026-11-12 — Button / Label: cột "Swatch Label" (textbox) trên product Swatches tab
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Sửa lại quyết định "ẩn cả bảng" ở entry trước: type Button/Label phải cho phép **đổi text hiển thị** bằng textbox, không phải bỏ trống phần per-option.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — thêm cột **Swatch Label** (`bpaswc-col--label`), input `...terms[<slug>][label]` với placeholder = tên option; lưu `label` qua `sanitize_text_field()` trong `persist_swatch_config()`; dòng gợi ý `.bpaswc-terms-note` giờ chỉ dành cho `select`.
+  - `src/Swatches/SwatchDataProvider.php` — `build_term()` đọc `terms.<slug>.label` và phát ra `term_data['label']`.
+  - `src/Swatches/Types/AbstractSwatchType.php` — `accessible_name()` dùng `label` **chỉ** cho type `button` (WCAG 2.5.3 label-in-name); các type khác vẫn dùng term name.
+  - `src/Swatches/Types/ButtonSwatch.php` — text hiển thị lấy từ `accessible_name()` (label → name → slug).
+  - `templates/swatch-item.php` — cùng quy tắc cho theme override.
+  - `admin/scss/admin.scss` — `[data-bpaswc-effective='button']`: hiện bảng + cột label, ẩn image/color/multicolor; `select`: ẩn bảng + hiện note; cột label ẩn với mọi type khác; style `.bpaswc-term-label`.
+  - `src/Admin/SwatchOverview.php` — `count_configured_terms()` tính cả `label` (setup chỉ có label vẫn xuất hiện).
+  - `src/Settings/DocumentsTab.php` — mục Button / Label ghi thêm cách đặt label từng sản phẩm.
+  - `admin/css/admin.css` (+ `admin/js/settings.js`, `settings.asset.php`) — **dev rebuild** từ watcher; không phải production build.
+- **Verification:**
+  - `php -l` 6 file PHP/template OK; Stylelint OK.
+  - Sanitise + persist round-trip thật: `'  Medium <b>bold</b>  '` → `Medium bold` (tag bị loại), `Large` giữ nguyên; meta sản phẩm 1489 được restore nguyên vẹn (md5 khớp).
+  - Pipeline front-end thật: `SwatchDataProvider::get_group(1489,'pa_size')` → `label` đúng; `ButtonSwatch::render()` cho `aria-label="Medium bold"` + text `Medium bold`; HTML trang sản phẩm 1489 có `aria-label="Medium bold"`.
+  - Admin DOM (Chrome headless, chạy handler JS thật trên panel render từ 1489): button → table `table`, label col `table-cell`, image/color `none`, note `none`; image → chỉ cột image, label `none`; select → table `none` + note `block`; "Inherit Default" trả đúng type kế thừa; input có `name=…[terms][canvas][label]`, `placeholder="Canvas"`, 7 input (4 size + 3 material).
+- **Notes / follow-ups:** Chưa verify trong admin đã đăng nhập (không có session). Chưa có label ở cấp term (taxonomy) — cố ý, xem D-022; nếu cần default toàn site thì thêm `bpaswc_label` + field trên term screen. Preview trong Swatch Overview vẫn hiện term name (đọc term meta, không đọc config sản phẩm).
+
+### 2026-11-12 — Select cũng đổi được option text; label 2 cấp; toggle chỉ cho global attribute
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** (a) type Select cũng phải rewrite được tên option, (b) bỏ dòng slug (`description`) dưới tên option trong bảng, (c) "Override swatch settings" chỉ dành cho **Global Attribute**, không cho **Custom Product Attribute** — phải đúng logic 2 loại attribute.
+- **Logic 2 loại attribute (đã encode vào D-023):** global attr (`pa_*`) có cấu hình site-wide trên màn Attributes + term screens ⇒ product cần opt-in mới mở bảng override; custom attr chỉ tồn tại trên 1 sản phẩm, không có taxonomy/term screen ⇒ panel sản phẩm là nơi cấu hình duy nhất, luôn mở.
+- **Changed:**
+  - `src/Admin/ProductEditor.php` — `$is_global_attr = $attr_obj->is_taxonomy()`; checkbox override chỉ render cho global, custom render `input hidden override_terms=1` và card luôn có class `bpaswc-override-on`; bỏ `<small class="description">` (slug) dưới tên option; cột **Swatch Label** giữ cho button + select, placeholder lấy label cấp term (nếu có) rồi mới tới tên option.
+  - `src/Admin/TermMeta.php` — thêm `META_LABEL = 'bpaswc_label'` + field **Swatch Label** trên term screen cho type `button`/`select` (flag `text` trong `get_field_visibility()`), save qua `sanitize_text_field`, xoá khi rỗng; preview cột term dùng label nếu có.
+  - `src/Swatches/SwatchDataProvider.php` — `resolve_term()` đọc `bpaswc_label`; `build_term()` để product override thắng term label; `get_option_label()` (mới) resolve `product → term → ''`; tách `find_term_overrides()` (nhận cả key có/không `attribute_`, so khớp slug) dùng chung cho `build_term()` và `get_option_label()`.
+  - `src/Frontend/SingleProduct.php` — filter `woocommerce_variation_option_name` (4 args) rewrite text của `<option>` native; **WooCommerce truyền `null` cho custom attribute** (option nằm ở `$name`) và `WP_Term` cho taxonomy; bỏ qua khi product không phải variable (cart item dùng lại filter này).
+  - `src/Swatches/Types/SelectSwatch.php` — text `<option>` trong markup display-only (block/shortcode) dùng `label`, value vẫn là slug.
+  - `src/Admin/SwatchOverview.php` — tính `label` là dữ liệu đã cấu hình (term + product) và dùng label cho preview text.
+  - `admin/scss/admin.scss` — cột label hiện cho `button` + `select`, ẩn với type khác; bỏ rule/hint `.bpaswc-terms-note` (không còn cần); `:not(a, b)` cho stylelint.
+  - `uninstall.php`, `src/Settings/DocumentsTab.php` — thêm `bpaswc_label` vào danh sách xoá; docs cập nhật (button/select label, global vs custom, per-product overrides).
+  - `admin/css/admin.css` — **dev rebuild** từ watcher. Không sửa JS/không rebuild JS.
+- **Verification (DB/HTML/DOM thật, mọi meta đã restore):**
+  - Term screen render: `pa_size` (button) có field label + tooltip; `pa_material` (image) / `pa_color` (color) **không** có field label.
+  - `save_term_meta()` thật (nonce + capability): `"  Med <b>x</b>  "` → `Med x`.
+  - Native dropdown (`wc_dropdown_variation_attribute_options`) trên process mới: chỉ term label → `40=Med`; có product override → `40=M` (product thắng); 41/42/43 giữ tên gốc.
+  - Custom attr (product 1399, `edition`): `White → Special Edition`, `Black → Stealth` (qua filter, sau khi fix nhánh `null`).
+  - Panel markup: P1399 = 0 toggle / 1 card mở; P1489 = 2 toggle / 0 card mở; 0 `<small class="description">`; 7 input label.
+  - Chrome headless (panel render thật + handler JS thật): custom card luôn `table=table controls=flex`; global card đóng → `none`, tick → mở; type select/button → cột label `table-cell`, image/color `none`; image/color/multicolor đúng cột; "Inherit Default" trả đúng type kế thừa.
+- **Notes / follow-ups:** `bpaswc_label` là default site-wide cho **global** attribute; custom attribute không có term screen nên chỉ có label ở product. Nhãn này cũng đổi text trong Swatch Overview/cart? — cart bị bỏ qua có chủ đích (product trong filter là variation). Chưa verify trong admin đã đăng nhập; chưa commit, chưa production build.

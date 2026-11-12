@@ -37,6 +37,13 @@ if ( ! empty( $is_disabled ) ) {
 }
 
 $accessible_name = trim( (string) ( $term['name'] ?? '' ) );
+
+// Button / Label swatches can override their visible text per option.
+$label = 'button' === $type ? trim( (string) ( $term['label'] ?? '' ) ) : '';
+if ( '' !== $label ) {
+	$accessible_name = $label;
+}
+
 if ( '' === $accessible_name ) {
 	$accessible_name = (string) ( $term['slug'] ?? '' );
 }
@@ -70,7 +77,7 @@ if ( '' === $accessible_name ) {
 	<?php elseif ( 'image' === $type && ! empty( $term['image_url'] ) ) : ?>
 		<img class="bpaswc-swatch-item__image" src="<?php echo esc_url( $term['image_url'] ); ?>" alt="<?php echo esc_attr( $term['name'] ?? '' ); ?>">
 	<?php else : ?>
-		<span class="bpaswc-swatch-item__label"><?php echo esc_html( $term['name'] ?? '' ); ?></span>
+		<span class="bpaswc-swatch-item__label"><?php echo esc_html( '' !== $label ? $label : ( $term['name'] ?? '' ) ); ?></span>
 	<?php endif; ?>
 
 	<?php

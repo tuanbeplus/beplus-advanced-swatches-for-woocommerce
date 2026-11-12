@@ -112,14 +112,26 @@ const $ = require( 'jquery' );
 		} );
 
 		// Multi-color repeater: add/remove color rows and re-init pickers.
+		// Works in both the term-meta screen (.bpaswc-term-field parent) and
+		// the product editor (.bpaswc-multicolor-cell parent).
 		function syncColorRepeaterState( $repeater ) {
-			const min = parseInt( $repeater.data( 'min' ), 10 ) || 2;
-			const max = parseInt( $repeater.data( 'max' ), 10 ) || 5;
-			const count = $repeater.children( '.bpaswc-color-row' ).length;
-			const $addBtn = $repeater.closest( '.bpaswc-term-field' ).find( '.bpaswc-add-color' );
+			const minRaw = $repeater.data( 'min' );
+			const min    = minRaw !== undefined ? parseInt( minRaw, 10 ) : 2;
+			const max    = parseInt( $repeater.data( 'max' ), 10 ) || 5;
+			const count  = $repeater.children( '.bpaswc-color-row' ).length;
+
+			// Add button: sibling in product panel, or ancestor .bpaswc-term-field on term screen.
+			const $addBtn = $repeater.siblings( '.bpaswc-multicolor-actions' ).find( '.bpaswc-add-color' )
+				.add( $repeater.closest( '.bpaswc-term-field' ).find( '.bpaswc-add-color' ) );
 
 			$addBtn.prop( 'disabled', count >= max );
 			$repeater.children( '.bpaswc-color-row' ).find( '.bpaswc-remove-color' ).prop( 'disabled', count <= min );
+
+			// Reset preview when all rows are removed.
+			if ( count === 0 ) {
+				$repeater.siblings( '.bpaswc-multicolor-actions' ).find( '.bpaswc-multicolor-preview' )
+					.css( { 'background-color': '', 'background-image': '' } );
+			}
 		}
 
 		$( '.bpaswc-colors-repeater' ).each( function () {
@@ -128,9 +140,14 @@ const $ = require( 'jquery' );
 
 		$( document ).on( 'click', '.bpaswc-add-color', function ( e ) {
 			e.preventDefault();
-			const $repeater = $( this ).closest( '.bpaswc-term-field' ).find( '.bpaswc-colors-repeater' );
-			const max = parseInt( $repeater.data( 'max' ), 10 ) || 5;
+			// Find $repeater: sibling in product panel, or via .bpaswc-term-field on term screen.
+			let $repeater = $( this ).closest( '.bpaswc-multicolor-actions' ).siblings( '.bpaswc-colors-repeater' );
+			if ( ! $repeater.length ) {
+				$repeater = $( this ).closest( '.bpaswc-term-field' ).find( '.bpaswc-colors-repeater' );
+			}
+			if ( ! $repeater.length ) { return; }
 
+			const max = parseInt( $repeater.data( 'max' ), 10 ) || 5;
 			if ( $repeater.children( '.bpaswc-color-row' ).length >= max ) {
 				return;
 			}
@@ -144,12 +161,15 @@ const $ = require( 'jquery' );
 			template.parentNode.insertBefore( row, template );
 			initColorPickers( $( row ) );
 			syncColorRepeaterState( $repeater );
+			// Trigger preview update.
+			$repeater.find( '.bpaswc-color-picker' ).first().trigger( 'change' );
 		} );
 
 		$( document ).on( 'click', '.bpaswc-remove-color', function ( e ) {
 			e.preventDefault();
 			const $repeater = $( this ).closest( '.bpaswc-colors-repeater' );
-			const min = parseInt( $repeater.data( 'min' ), 10 ) || 2;
+			const minRaw = $repeater.data( 'min' );
+			const min    = minRaw !== undefined ? parseInt( minRaw, 10 ) : 2;
 
 			if ( $repeater.children( '.bpaswc-color-row' ).length <= min ) {
 				return;
@@ -157,6 +177,8 @@ const $ = require( 'jquery' );
 
 			$( this ).closest( '.bpaswc-color-row' ).remove();
 			syncColorRepeaterState( $repeater );
+			// Trigger preview update.
+			$repeater.find( '.bpaswc-color-picker' ).first().trigger( 'change' );
 		} );
 
 		// After adding term via AJAX on edit-tags.php, reset and re-initialize fields.
@@ -385,7 +407,10 @@ const $ = require( 'jquery' );
 	}
 
 	/**
-	 * Documentation tab: accordion expand/collapse + TOC scroll-spy.
+	 * Documentation tab: accordion + 2-level TOC with scroll-spy.
+	 *
+	 * L1 = section anchors  (#bpaswc-doc-<id>)
+	 * L2 = accordion button anchors  (#bpaswc-acc-btn-<key>)
 	 *
 	 * @param {jQuery} $root Settings root element.
 	 */
@@ -395,27 +420,52 @@ const $ = require( 'jquery' );
 			return;
 		}
 
-		// ── Accordion ────────────────────────────────────────────────────
-		$docs.on( 'click', '.bpaswc-docs__acc-header', function () {
-			const $btn  = $( this );
-			const $item = $btn.closest( '.bpaswc-docs__accordion' );
-			const $body = $item.find( '.bpaswc-docs__acc-body' );
-			const open  = $btn.attr( 'aria-expanded' ) === 'true';
+		// ── Scroll-spy lock ───────────────────────────────────────────────
+		// When the user clicks a TOC link we animate a scroll programmatically.
+		// During that animation the scroll-spy must not override the active
+		// state we set by click — otherwise both sources race and flicker.
+		// We hold a timer ID; while it is set, updateToc() is a no-op.
+		let spyLockTimer = null;
 
-			if ( open ) {
-				$btn.attr( 'aria-expanded', 'false' );
-				$item.removeClass( 'is-open' );
-				$body.slideUp( 180, function () {
-					$body.attr( 'hidden', '' );
-				} );
+		function lockSpy( ms ) {
+			clearTimeout( spyLockTimer );
+			spyLockTimer = setTimeout( function () {
+				spyLockTimer = null;
+			}, ms );
+		}
+
+		function spyLocked() {
+			return spyLockTimer !== null;
+		}
+
+		// ── Accordion open/close ──────────────────────────────────────────
+		function openAccordion( $item ) {
+			const $btn  = $item.find( '.bpaswc-docs__acc-header' ).first();
+			const $body = $item.find( '.bpaswc-docs__acc-body' ).first();
+			$btn.attr( 'aria-expanded', 'true' );
+			$item.addClass( 'is-open' );
+			$body.removeAttr( 'hidden' ).hide().slideDown( 200 );
+		}
+
+		function closeAccordion( $item ) {
+			const $btn  = $item.find( '.bpaswc-docs__acc-header' ).first();
+			const $body = $item.find( '.bpaswc-docs__acc-body' ).first();
+			$btn.attr( 'aria-expanded', 'false' );
+			$item.removeClass( 'is-open' );
+			$body.slideUp( 180, function () {
+				$body.attr( 'hidden', '' );
+			} );
+		}
+
+		$docs.on( 'click', '.bpaswc-docs__acc-header', function () {
+			const $item = $( this ).closest( '.bpaswc-docs__accordion' );
+			if ( $( this ).attr( 'aria-expanded' ) === 'true' ) {
+				closeAccordion( $item );
 			} else {
-				$btn.attr( 'aria-expanded', 'true' );
-				$item.addClass( 'is-open' );
-				$body.removeAttr( 'hidden' ).hide().slideDown( 200 );
+				openAccordion( $item );
 			}
 		} );
 
-		// Keyboard: Space/Enter on header (role="button" implied by <button>).
 		$docs.on( 'keydown', '.bpaswc-docs__acc-header', function ( e ) {
 			if ( e.key === ' ' || e.key === 'Enter' ) {
 				e.preventDefault();
@@ -423,47 +473,182 @@ const $ = require( 'jquery' );
 			}
 		} );
 
-		// ── TOC scroll-spy (IntersectionObserver) ────────────────────────
+		// ── TOC active state ──────────────────────────────────────────────
+		function setTocActive( sectionId, childId ) {
+			$docs.find( '.bpaswc-docs__toc-link--l1' ).removeClass( 'is-active' );
+			$docs.find( '.bpaswc-docs__toc-link--l2' ).removeClass( 'is-active' );
+
+			if ( sectionId ) {
+				$docs.find( '.bpaswc-docs__toc-link--l1[data-bpaswc-toc="' + sectionId + '"]' ).addClass( 'is-active' );
+			}
+			if ( childId ) {
+				$docs.find( '.bpaswc-docs__toc-link--l2[data-bpaswc-toc-child="' + childId + '"]' ).addClass( 'is-active' );
+			}
+		}
+
+		// ── TOC L1 click ──────────────────────────────────────────────────
+		$docs.on( 'click', '.bpaswc-docs__toc-link--l1', function ( e ) {
+			e.preventDefault();
+			const id      = String( $( this ).data( 'bpaswc-toc' ) || '' );
+			const $target = $( '#bpaswc-doc-' + id );
+			if ( ! $target.length ) { return; }
+
+			// Lock spy for scroll duration + buffer.
+			lockSpy( 600 );
+			setTocActive( id, null );
+			$( 'html, body' ).animate( { scrollTop: $target.offset().top - 32 }, 280 );
+		} );
+
+		// ── TOC L2 click ──────────────────────────────────────────────────
+		$docs.on( 'click', '.bpaswc-docs__toc-link--l2', function ( e ) {
+			e.preventDefault();
+			const childId  = String( $( this ).data( 'bpaswc-toc-child' ) || '' );
+			const parentId = String( $( this ).data( 'bpaswc-toc-parent' ) || '' );
+			const $btn     = $( '#bpaswc-acc-btn-' + childId );
+			if ( ! $btn.length ) { return; }
+
+			// Open accordion if closed.
+			const $item = $btn.closest( '.bpaswc-docs__accordion' );
+			if ( $btn.attr( 'aria-expanded' ) !== 'true' ) {
+				openAccordion( $item );
+			}
+
+			// Lock spy long enough to cover slide (200ms) + scroll (280ms) + buffer.
+			lockSpy( 800 );
+			setTocActive( parentId, childId );
+
+			// Scroll after slide animation finishes.
+			setTimeout( function () {
+				$( 'html, body' ).animate( { scrollTop: $btn.offset().top - 48 }, 280 );
+			}, 220 );
+		} );
+
+		// ── Scroll-spy ───────────────────────────────────────────────────
 		if ( typeof IntersectionObserver === 'undefined' ) {
 			return;
 		}
 
-		const $tocLinks = $docs.find( '.bpaswc-docs__toc-link' );
-		if ( ! $tocLinks.length ) {
-			return;
+		/**
+		 * Pick the section / accordion-button closest to — but still above —
+		 * the upper 30% of the viewport.
+		 *
+		 * Strategy: keep a Map of every observed element → its latest
+		 * boundingClientRect.top. On each tick we pick the entry whose top
+		 * is the largest value that is still <= 30% of window height.
+		 * This means "the last heading that has scrolled past the 30% mark",
+		 * which is reliable in both scroll directions and handles tall sections.
+		 */
+		const TRIGGER_RATIO = 0.30; // 30% from the top of the viewport
+
+		// Map<Element, number>  — latest top value from getBoundingClientRect.
+		const sectionTops = new Map();
+		const accBtnTops  = new Map();
+
+		function pickActive( topMap ) {
+			const threshold = window.innerHeight * TRIGGER_RATIO;
+			let best = null;
+			let bestTop = -Infinity;
+
+			topMap.forEach( function ( top, el ) {
+				if ( top <= threshold && top > bestTop ) {
+					bestTop = top;
+					best = el;
+				}
+			} );
+
+			return best;
 		}
 
-		const observer = new IntersectionObserver(
+		function updateToc() {
+			// Skip while a TOC click animation is in flight.
+			if ( spyLocked() ) { return; }
+
+			// ── L1 ──────────────────────────────────────────────────────
+			const bestSection = pickActive( sectionTops );
+			const sectionId   = bestSection
+				? bestSection.id.replace( 'bpaswc-doc-', '' )
+				: '';
+
+			$docs.find( '.bpaswc-docs__toc-link--l1' ).removeClass( 'is-active' );
+			if ( sectionId ) {
+				$docs.find( '.bpaswc-docs__toc-link--l1[data-bpaswc-toc="' + sectionId + '"]' ).addClass( 'is-active' );
+			}
+
+			// ── L2 ──────────────────────────────────────────────────────
+			// Consider all accordion buttons inside the active section,
+			// regardless of open/closed state — the TOC highlight follows
+			// the scroll position whether the accordion is open or not.
+			const filteredBtns = new Map();
+			accBtnTops.forEach( function ( top, el ) {
+				if ( sectionId && ! $( el ).closest( '#bpaswc-doc-' + sectionId ).length ) { return; }
+				filteredBtns.set( el, top );
+			} );
+
+			const bestBtn = pickActive( filteredBtns );
+			const childId = bestBtn
+				? bestBtn.id.replace( 'bpaswc-acc-btn-', '' )
+				: '';
+
+			$docs.find( '.bpaswc-docs__toc-link--l2' ).removeClass( 'is-active' );
+			if ( childId ) {
+				$docs.find( '.bpaswc-docs__toc-link--l2[data-bpaswc-toc-child="' + childId + '"]' ).addClass( 'is-active' );
+			}
+		}
+
+		// L1 observer — track every section's top position.
+		const l1Observer = new IntersectionObserver(
 			function ( entries ) {
 				entries.forEach( function ( entry ) {
-					if ( ! entry.isIntersecting ) {
-						return;
-					}
-					const id = entry.target.id.replace( 'bpaswc-doc-', '' );
-					$tocLinks.removeClass( 'is-active' );
-					$docs.find( '.bpaswc-docs__toc-link[data-bpaswc-toc="' + id + '"]' ).addClass( 'is-active' );
+					sectionTops.set( entry.target, entry.boundingClientRect.top );
 				} );
+				updateToc();
 			},
-			{ rootMargin: '-10% 0px -70% 0px', threshold: 0 }
+			// Wide rootMargin so sections are observed while partially off-screen.
+			{ rootMargin: '0px 0px -10% 0px', threshold: [ 0, 0.1, 0.5, 1 ] }
 		);
 
 		$docs.find( '.bpaswc-docs__section' ).each( function () {
-			observer.observe( this );
+			// Seed the map with the initial position.
+			sectionTops.set( this, this.getBoundingClientRect().top );
+			l1Observer.observe( this );
 		} );
 
-		// Smooth-scroll TOC links.
-		$docs.on( 'click', '.bpaswc-docs__toc-link', function ( e ) {
-			const href = $( this ).attr( 'href' );
-			if ( ! href || href.charAt( 0 ) !== '#' ) {
-				return;
-			}
-			const $target = $( href );
-			if ( ! $target.length ) {
-				return;
-			}
-			e.preventDefault();
-			$( 'html, body' ).animate( { scrollTop: $target.offset().top - 32 }, 300 );
+		// L2 observer — track every accordion button's top position.
+		const l2Observer = new IntersectionObserver(
+			function ( entries ) {
+				entries.forEach( function ( entry ) {
+					accBtnTops.set( entry.target, entry.boundingClientRect.top );
+				} );
+				updateToc();
+			},
+			{ rootMargin: '0px 0px -10% 0px', threshold: [ 0, 1 ] }
+		);
+
+		$docs.find( '.bpaswc-docs__acc-header' ).each( function () {
+			accBtnTops.set( this, this.getBoundingClientRect().top );
+			l2Observer.observe( this );
 		} );
+
+		// Also update on scroll (rAF-throttled) so the "best" recalculates
+		// smoothly even when no intersection event fires mid-scroll.
+		let rafPending = false;
+		function onScroll() {
+			if ( rafPending ) { return; }
+			rafPending = true;
+			window.requestAnimationFrame( function () {
+				rafPending = false;
+				// Refresh all tops from live DOM.
+				sectionTops.forEach( function ( _, el ) {
+					sectionTops.set( el, el.getBoundingClientRect().top );
+				} );
+				accBtnTops.forEach( function ( _, el ) {
+					accBtnTops.set( el, el.getBoundingClientRect().top );
+				} );
+				updateToc();
+			} );
+		}
+
+		window.addEventListener( 'scroll', onScroll, { passive: true } );
 	}
 
 	/**
@@ -594,6 +779,43 @@ const $ = require( 'jquery' );
 		const $panel = $( '#bpaswc_swatches_panel' );
 		const payload = {};
 
+		/**
+		 * Walk a dot-less path array into a nested object, writing `value` at
+		 * the final key. An empty-string key (from PHP's `[]` append notation)
+		 * means "push onto an array" — we collect those into a JS array.
+		 */
+		function setPath( obj, path, value ) {
+			let bucket = obj;
+
+			for ( let i = 0; i < path.length - 1; i++ ) {
+				const key = path[ i ];
+				if ( typeof bucket[ key ] !== 'object' || null === bucket[ key ] ) {
+					bucket[ key ] = {};
+				}
+				bucket = bucket[ key ];
+			}
+
+			const lastKey = path[ path.length - 1 ];
+
+			if ( '' === lastKey ) {
+				// PHP [] append — accumulate as array.
+				const parentKey = path[ path.length - 2 ];
+
+				// Re-walk to parent's parent so we can replace the array ref.
+				let parent = obj;
+				for ( let i = 0; i < path.length - 2; i++ ) {
+					parent = parent[ path[ i ] ];
+				}
+
+				if ( ! Array.isArray( parent[ parentKey ] ) ) {
+					parent[ parentKey ] = [];
+				}
+				parent[ parentKey ].push( value );
+			} else {
+				bucket[ lastKey ] = value;
+			}
+		}
+
 		$panel.find( 'input, select, textarea' ).each( function () {
 			const $field = $( this );
 			const name = $field.attr( 'name' ) || '';
@@ -628,18 +850,7 @@ const $ = require( 'jquery' );
 				payload[ attrName ] = {};
 			}
 
-			let bucket = payload[ attrName ];
-
-			path.forEach( function ( key, index ) {
-				if ( index === path.length - 1 ) {
-					bucket[ key ] = value;
-					return;
-				}
-				if ( typeof bucket[ key ] !== 'object' || null === bucket[ key ] ) {
-					bucket[ key ] = {};
-				}
-				bucket = bucket[ key ];
-			} );
+			setPath( payload[ attrName ], path, value );
 		} );
 
 		return payload;
@@ -765,25 +976,89 @@ const $ = require( 'jquery' );
 			}, 50 );
 		} );
 
+		/**
+		 * Update the multicolor preview swatch whenever a color picker inside
+		 * a product-panel repeater changes value.
+		 */
+		function updateMulticolorPreview( $repeater ) {
+			const colors = [];
+			$repeater.find( '.bpaswc-color-picker' ).each( function () {
+				const v = String( $( this ).val() || '' ).trim();
+				if ( v ) {
+					colors.push( v );
+				}
+			} );
+
+			const $preview = $repeater.siblings( '.bpaswc-multicolor-actions' ).find( '.bpaswc-multicolor-preview' );
+
+			if ( ! $preview.length ) {
+				return;
+			}
+
+			if ( ! colors.length ) {
+				$preview.css( { 'background-color': '', 'background-image': '' } );
+				return;
+			}
+
+			if ( 1 === colors.length ) {
+				$preview.css( { 'background-color': colors[ 0 ], 'background-image': '' } );
+				return;
+			}
+
+			// Build a simple linear-gradient left→right for the preview.
+			const stop = 100 / colors.length;
+			const stops = colors.map( function ( c, i ) {
+				return c + ' ' + ( i * stop ) + '%, ' + c + ' ' + ( ( i + 1 ) * stop ) + '%';
+			} );
+			$preview.css( {
+				'background-color': '',
+				'background-image': 'linear-gradient(to right, ' + stops.join( ', ' ) + ')',
+			} );
+		}
+
+		$( document ).on( 'change', '#bpaswc_swatches_panel .bpaswc-colors-repeater--product .bpaswc-color-picker', function () {
+			const $repeater = $( this ).closest( '.bpaswc-colors-repeater--product' );
+			updateMulticolorPreview( $repeater );
+		} );
+
 		// React to swatch type changes: swap the visible table column and
 		// (re)initialize color pickers when the Color swatch type is chosen.
+		/**
+		 * Show the image tip notice when at least one attr card is set to image type.
+		 */
+		function syncImageTip() {
+			const hasImage = $( '.bpaswc-attr-card[data-bpaswc-effective="image"]' ).length > 0;
+			$( '[data-bpaswc-tip="image"]' ).toggle( hasImage );
+		}
+
 		$( document ).on( 'change', '.bpaswc-attr-type', function () {
 			const $select = $( this );
 			const $card = $select.closest( '.bpaswc-attr-card' );
 			const chosen = $select.val();
 
-			if ( 'default' === chosen ) {
-				// Inherited value is rendered server-side in data-bpaswc-effective.
-				return;
-			}
+			// "Inherit Default" must restore the type the server resolved from the
+			// attribute/global settings, not keep whatever was picked last.
+			const effective = 'default' === chosen
+				? ( $card.attr( 'data-bpaswc-inherited' ) || 'select' )
+				: chosen;
 
-			$card.attr( 'data-bpaswc-effective', chosen );
+			$card.attr( 'data-bpaswc-effective', effective );
 
-			if ( 'color' === chosen ) {
+			if ( 'color' === effective ) {
 				setTimeout( function () {
 					initColorPickers( $card );
 				}, 30 );
 			}
+
+			syncImageTip();
+		} );
+
+		// Set initial visibility on page load.
+		syncImageTip();
+
+		// Override toggle — show/hide the terms table for button/select types.
+		$( document ).on( 'change', '.bpaswc-override-terms-toggle', function () {
+			$( this ).closest( '.bpaswc-attr-card' ).toggleClass( 'bpaswc-override-on', $( this ).is( ':checked' ) );
 		} );
 
 		// Product-level term swatch image upload via WP media modal.
@@ -866,11 +1141,12 @@ const $ = require( 'jquery' );
 	/**
 	 * Open the product data tab named by the URL hash.
 	 *
-	 * The Swatch Overview screen links to
-	 * `post.php?post=<id>&action=edit#bpaswc_swatches_panel`. WooCommerce opens
-	 * the General tab by default, so a valid hash is turned into a click on the
-	 * matching tab link. The hash is validated first to avoid building a
-	 * selector from arbitrary input.
+	 * WooCommerce opens the General tab by default, so a valid hash (e.g. an
+	 * old bookmark to `post.php?post=<id>&action=edit#bpaswc_swatches_panel`)
+	 * is turned into a click on the matching tab link. The Swatch Overview
+	 * screen no longer appends that hash — its Edit link goes to the product
+	 * page as-is. The hash is validated first to avoid building a selector
+	 * from arbitrary input.
 	 */
 	function openDeepLinkedProductTab() {
 		const hash = window.location.hash;

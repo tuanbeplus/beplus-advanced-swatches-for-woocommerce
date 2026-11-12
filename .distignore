@@ -23,6 +23,9 @@ BUILD_PLAN.md
 .opencode
 .agents
 
+# Agent-facing / developer documentation — not part of the distributed plugin.
+docs
+
 # Source-only assets (compiled counterparts ship instead).
 assets/scss
 assets/js/src

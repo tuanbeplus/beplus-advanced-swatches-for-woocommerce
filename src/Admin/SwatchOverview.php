@@ -1,6 +1,6 @@
 <?php
 /**
- * Read-only Swatch Overview screen.
+ * Read-only Swatches Overview screen.
  *
  * Shows every configured swatch in one place: global attribute-term swatches
  * (term meta) and product-specific swatches (the product → Swatches tab meta),
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Swatch Overview admin page.
+ * Swatches Overview admin page.
  */
 class SwatchOverview extends AbstractModule {
 
@@ -69,8 +69,8 @@ class SwatchOverview extends AbstractModule {
 	public function add_page(): void {
 		add_submenu_page(
 			'woocommerce',
-			__( 'Swatch Overview', 'beplus-advanced-swatches-for-woocommerce' ),
-			__( 'Swatch Overview', 'beplus-advanced-swatches-for-woocommerce' ),
+			__( 'Swatches Overview', 'beplus-advanced-swatches-for-woocommerce' ),
+			__( 'Swatches Overview', 'beplus-advanced-swatches-for-woocommerce' ),
 			'manage_woocommerce',
 			self::PAGE_SLUG,
 			array( $this, 'render_page' )
@@ -99,7 +99,7 @@ class SwatchOverview extends AbstractModule {
 		<div class="wrap bpaswc-settings bpaswc-overview">
 			<div class="bpaswc-settings__header">
 				<div class="bpaswc-settings__title-group">
-					<h1 class="bpaswc-settings__title"><?php esc_html_e( 'Swatch Overview', 'beplus-advanced-swatches-for-woocommerce' ); ?></h1>
+					<h1 class="bpaswc-settings__title"><?php esc_html_e( 'Swatches Overview', 'beplus-advanced-swatches-for-woocommerce' ); ?></h1>
 					<p class="bpaswc-settings__subtitle">
 						<?php esc_html_e( 'Every configured swatch in one place.', 'beplus-advanced-swatches-for-woocommerce' ); ?>
 					</p>
@@ -230,9 +230,10 @@ class SwatchOverview extends AbstractModule {
 				$color    = (string) get_term_meta( $term->term_id, TermMeta::META_COLOR, true );
 				$colors   = ColorPattern::normalize_colors( get_term_meta( $term->term_id, TermMeta::META_COLORS, true ) );
 				$tooltip  = (string) get_term_meta( $term->term_id, TermMeta::META_TOOLTIP, true );
+				$label    = (string) get_term_meta( $term->term_id, TermMeta::META_LABEL, true );
 				$image_id = absint( get_term_meta( $term->term_id, TermMeta::META_IMAGE, true ) );
 
-				if ( ! $all_terms && '' === $color && empty( $colors ) && '' === $tooltip && 0 === $image_id ) {
+				if ( ! $all_terms && '' === $color && empty( $colors ) && '' === $tooltip && '' === $label && 0 === $image_id ) {
 					continue;
 				}
 
@@ -242,6 +243,7 @@ class SwatchOverview extends AbstractModule {
 					'type'          => $type,
 					'attribute'     => $attribute->attribute_label,
 					'term_name'     => $term->name,
+					'label'         => $label,
 					'color'         => $color,
 					'colors'        => $colors,
 					'layout'        => AttributeConfig::get_multicolor_layout_for_taxonomy( $taxonomy ),
@@ -348,7 +350,7 @@ class SwatchOverview extends AbstractModule {
 					'term_count'    => count( $terms ),
 					'stale'         => $stale,
 					'missing'       => $missing,
-					'edit_url'      => $edit_url ? $edit_url . '#bpaswc_swatches_panel' : '',
+					'edit_url'      => $edit_url ?: '',
 				);
 			}
 		}
@@ -381,8 +383,9 @@ class SwatchOverview extends AbstractModule {
 			$colors    = isset( $term['colors'] ) ? ColorPattern::normalize_colors( $term['colors'] ) : array();
 			$image_id  = isset( $term['image_id'] ) ? absint( $term['image_id'] ) : 0;
 			$image_url = isset( $term['image_url'] ) ? (string) $term['image_url'] : '';
+			$label     = isset( $term['label'] ) ? trim( (string) $term['label'] ) : '';
 
-			if ( '' !== $color || ! empty( $colors ) || $image_id > 0 || '' !== $image_url ) {
+			if ( '' !== $color || ! empty( $colors ) || $image_id > 0 || '' !== $image_url || '' !== $label ) {
 				++$count;
 			}
 		}
@@ -491,7 +494,7 @@ class SwatchOverview extends AbstractModule {
 				<?php else : ?>
 					<?php foreach ( $rows as $row ) : ?>
 						<tr>
-							<td><?php echo TermMeta::render_preview( (string) $row['type'], (string) $row['term_name'], (string) $row['color'], (int) $row['image_id'], isset( $row['colors'] ) && is_array( $row['colors'] ) ? $row['colors'] : array(), (string) ( $row['layout'] ?? ColorPattern::DEFAULT_LAYOUT ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside render_preview(). ?></td>
+							<td><?php echo TermMeta::render_preview( (string) $row['type'], (string) ( '' !== (string) ( $row['label'] ?? '' ) ? $row['label'] : $row['term_name'] ), (string) $row['color'], (int) $row['image_id'], isset( $row['colors'] ) && is_array( $row['colors'] ) ? $row['colors'] : array(), (string) ( $row['layout'] ?? ColorPattern::DEFAULT_LAYOUT ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped inside render_preview(). ?></td>
 							<td><?php echo esc_html( (string) $row['attribute'] ); ?></td>
 							<td><?php echo esc_html( (string) $row['term_name'] ); ?></td>
 							<td><?php echo esc_html( $this->type_label( (string) $row['type'] ) ); ?></td>

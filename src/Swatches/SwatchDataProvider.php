@@ -36,7 +36,7 @@ class SwatchDataProvider extends AbstractModule {
 	 * Avoids repeating the same term lookups/meta reads across the products in
 	 * a loop and across loop + single renders.
 	 *
-	 * @var array<string, array{term_id:int, name:string, color:string, image_id:int, tooltip:string, image_url:string}>
+	 * @var array<string, array{term_id:int, name:string, label:string, color:string, image_id:int, tooltip:string, image_url:string}>
 	 */
 	private array $term_cache = array();
 
@@ -361,6 +361,7 @@ class SwatchDataProvider extends AbstractModule {
 		$resolved = array(
 			'term_id'   => 0,
 			'name'      => $option,
+			'label'     => '',
 			'color'     => '',
 			'colors'    => array(),
 			'image_id'  => 0,
@@ -372,6 +373,7 @@ class SwatchDataProvider extends AbstractModule {
 		if ( $term && ! is_wp_error( $term ) ) {
 			$resolved['term_id']   = (int) $term->term_id;
 			$resolved['name']      = $term->name;
+			$resolved['label']     = (string) get_term_meta( $term->term_id, TermMeta::META_LABEL, true );
 			$resolved['color']     = (string) get_term_meta( $term->term_id, TermMeta::META_COLOR, true );
 			$resolved['colors']    = ColorPattern::normalize_colors( get_term_meta( $term->term_id, TermMeta::META_COLORS, true ) );
 			$resolved['image_id']  = absint( get_term_meta( $term->term_id, TermMeta::META_IMAGE, true ) );
@@ -403,6 +405,7 @@ class SwatchDataProvider extends AbstractModule {
 	private function build_term( \WC_Product $product, string $attribute_name, string $taxonomy, string $option, string $shape, array $product_config = array(), string $swatch_type = '', array $variation_index = array(), string $colors_layout = '' ): array {
 		$term_id   = 0;
 		$name      = $option;
+		$label     = '';
 		$color     = '';
 		$colors    = array();
 		$image_id  = 0;
@@ -413,6 +416,7 @@ class SwatchDataProvider extends AbstractModule {
 			$resolved  = $this->resolve_term( $taxonomy, $option );
 			$term_id   = $resolved['term_id'];
 			$name      = $resolved['name'];
+			$label     = $resolved['label'];
 			$color     = $resolved['color'];
 			$colors    = $resolved['colors'];
 			$image_id  = $resolved['image_id'];
@@ -420,35 +424,13 @@ class SwatchDataProvider extends AbstractModule {
 			$image_url = $resolved['image_url'];
 		}
 
-		// Per-product override check for custom attributes or term-level customizations.
-		// Keys may be stored with original case (e.g. "Spider-Man") while WooCommerce
-		// normalises custom-attribute options to slugs ("spider-man"), so match loosely.
-		$attr_key       = sanitize_title( $attribute_name );
-		$opt_key        = sanitize_title( $option );
-		$term_overrides = null;
-		$attr_buckets   = array();
-		if ( isset( $product_config['attributes'][ $attribute_name ] ) ) {
-			$attr_buckets[] = $product_config['attributes'][ $attribute_name ];
-		}
-		if ( isset( $product_config['attributes'][ $attr_key ] ) ) {
-			$attr_buckets[] = $product_config['attributes'][ $attr_key ];
-		}
-		foreach ( $attr_buckets as $bucket ) {
-			if ( empty( $bucket['terms'] ) || ! is_array( $bucket['terms'] ) ) {
-				continue;
-			}
-			foreach ( $bucket['terms'] as $saved_key => $saved_overrides ) {
-				if ( ! is_array( $saved_overrides ) ) {
-					continue;
-				}
-				if ( $saved_key === $option || sanitize_title( $saved_key ) === $opt_key ) {
-					$term_overrides = $saved_overrides;
-					break 2;
-				}
-			}
-		}
+		// Per-product override for custom attributes and per-term data. Keys may
+		// be stored with original case (e.g. "Spider-Man") while WooCommerce
+		// normalises custom-attribute options to slugs ("spider-man"), so the
+		// lookup matches loosely (attribute_ prefix, case and separators).
+		$term_overrides = $this->find_term_overrides( $product_config, $attribute_name, $option );
 
-		if ( is_array( $term_overrides ) ) {
+		if ( ! empty( $term_overrides ) ) {
 			if ( ! empty( $term_overrides['image_id'] ) ) {
 				$image_id  = absint( $term_overrides['image_id'] );
 				$image_url = (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' );
@@ -467,6 +449,11 @@ class SwatchDataProvider extends AbstractModule {
 			if ( ! empty( $term_overrides['tooltip'] ) ) {
 				$tooltip = (string) $term_overrides['tooltip'];
 			}
+
+			// Per-product label text for the Button / Label swatch type.
+			if ( ! empty( $term_overrides['label'] ) ) {
+				$label = (string) $term_overrides['label'];
+			}
 		}
 
 		// Automatic variation image + stock availability from the shared index.
@@ -480,6 +467,7 @@ class SwatchDataProvider extends AbstractModule {
 		$term_data = array(
 			'term_id'         => $term_id,
 			'name'            => $name,
+			'label'           => $label,
 			'slug'            => $option,
 			'color'           => $color,
 			'colors'          => $colors,
@@ -599,6 +587,98 @@ class SwatchDataProvider extends AbstractModule {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Read the effective display-label override for one option.
+	 *
+	 * Resolution order: per-product override → term-level label (global
+	 * attributes only) → empty string ("use the natural name"). Button / Label
+	 * renders it as the swatch text; Select Dropdown rewrites the native
+	 * `<option>` text with it.
+	 *
+	 * @param int    $product_id     Product ID.
+	 * @param string $attribute_name Attribute key (`pa_size`, `attribute_pa_size`, `Edition`, …).
+	 * @param string $option         Term slug (taxonomy) or option text (custom attribute).
+	 * @return string
+	 */
+	public function get_option_label( int $product_id, string $attribute_name, string $option ): string {
+		$option = (string) $option;
+
+		if ( $product_id <= 0 || '' === $option || '' === (string) $attribute_name ) {
+			return '';
+		}
+
+		$overrides = $this->find_term_overrides(
+			ProductEditor::get_product_config( $product_id ),
+			(string) $attribute_name,
+			$option
+		);
+
+		$label = isset( $overrides['label'] ) ? trim( (string) $overrides['label'] ) : '';
+		if ( '' !== $label ) {
+			return $label;
+		}
+
+		// Global attributes can define a site-wide default on the term screen.
+		$taxonomy = 0 === strpos( (string) $attribute_name, 'attribute_' )
+			? substr( (string) $attribute_name, 10 )
+			: (string) $attribute_name;
+
+		if ( taxonomy_exists( $taxonomy ) ) {
+			$resolved = $this->resolve_term( $taxonomy, $option );
+			return trim( (string) ( $resolved['label'] ?? '' ) );
+		}
+
+		return '';
+	}
+
+	/**
+	 * Find the saved per-term override entry for an option.
+	 *
+	 * Accepts the attribute key with or without the `attribute_` prefix and
+	 * matches term keys loosely, because WooCommerce lower-cases custom
+	 * attribute options while the admin may have stored the original case.
+	 *
+	 * @param array<string, mixed> $product_config Per-product config.
+	 * @param string               $attribute_name Attribute key.
+	 * @param string               $option         Term slug or option text.
+	 * @return array<string, mixed> Override map (empty when nothing is stored).
+	 */
+	private function find_term_overrides( array $product_config, string $attribute_name, string $option ): array {
+		$option = (string) $option;
+
+		$attr_keys = array_unique(
+			array_filter(
+				array(
+					$attribute_name,
+					sanitize_title( $attribute_name ),
+					$this->normalize_attribute_key( $attribute_name ),
+					'attribute_' . $this->normalize_attribute_key( $attribute_name ),
+				)
+			)
+		);
+
+		$opt_key = sanitize_title( $option );
+
+		foreach ( $attr_keys as $attr_key ) {
+			$terms = $product_config['attributes'][ $attr_key ]['terms'] ?? null;
+			if ( empty( $terms ) || ! is_array( $terms ) ) {
+				continue;
+			}
+
+			foreach ( $terms as $saved_key => $saved_overrides ) {
+				if ( ! is_array( $saved_overrides ) ) {
+					continue;
+				}
+
+				if ( (string) $saved_key === $option || sanitize_title( (string) $saved_key ) === $opt_key ) {
+					return $saved_overrides;
+				}
+			}
+		}
+
+		return array();
 	}
 
 	/**

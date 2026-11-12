@@ -21,6 +21,7 @@ class TermMeta extends AbstractModule {
 	public const META_COLORS  = 'bpaswc_colors';
 	public const META_IMAGE   = 'bpaswc_image';
 	public const META_TOOLTIP = 'bpaswc_tooltip';
+	public const META_LABEL   = 'bpaswc_label';
 
 	/**
 	 * Register hooks.
@@ -109,6 +110,14 @@ class TermMeta extends AbstractModule {
 		</div>
 		<?php endif; ?>
 
+		<?php if ( $fields['text'] ) : ?>
+		<div class="form-field bpaswc-term-field bpaswc-term-field--label">
+			<label for="bpaswc-term-label"><?php echo esc_html__( 'Swatch Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<input type="text" name="<?php echo esc_attr( self::META_LABEL ); ?>" id="bpaswc-term-label" value="">
+			<p class="description"><?php echo esc_html__( 'Text shown on the swatch. Leave empty to use the term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+		<?php endif; ?>
+
 		<?php if ( $fields['tooltip'] ) : ?>
 		<div class="form-field bpaswc-term-field bpaswc-term-field--tooltip">
 			<label for="bpaswc-term-tooltip"><?php echo esc_html__( 'Custom Tooltip Text', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
@@ -132,6 +141,7 @@ class TermMeta extends AbstractModule {
 		$colors    = ColorPattern::normalize_colors( get_term_meta( $term->term_id, self::META_COLORS, true ) );
 		$image_id  = absint( get_term_meta( $term->term_id, self::META_IMAGE, true ) );
 		$tooltip   = get_term_meta( $term->term_id, self::META_TOOLTIP, true ) ?: '';
+		$label     = get_term_meta( $term->term_id, self::META_LABEL, true ) ?: '';
 		$image_url = $image_id ? wp_get_attachment_image_url( $image_id, 'thumbnail' ) : '';
 
 		wp_nonce_field( 'bpaswc_term_meta_action', 'bpaswc_term_meta_nonce' );
@@ -191,6 +201,18 @@ class TermMeta extends AbstractModule {
 					<button type="button" class="button bpaswc-upload-image-btn" style="margin-bottom:8px;"><?php echo esc_html__( 'Upload/Choose Image', 'beplus-advanced-swatches-for-woocommerce' ); ?></button>
 				</div>
 				<p class="description"><?php echo esc_html__( 'Used by Image swatch type.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+		<?php endif; ?>
+
+		<?php if ( $fields['text'] ) : ?>
+		<tr class="form-field bpaswc-term-field bpaswc-term-field--label">
+			<th scope="row">
+				<label for="bpaswc-term-label"><?php echo esc_html__( 'Swatch Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<input type="text" name="<?php echo esc_attr( self::META_LABEL ); ?>" id="bpaswc-term-label" value="<?php echo esc_attr( (string) $label ); ?>" class="regular-text">
+				<p class="description"><?php echo esc_html__( 'Text shown on the swatch. Leave empty to use the term name.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
 		<?php endif; ?>
@@ -279,6 +301,15 @@ class TermMeta extends AbstractModule {
 			}
 		}
 
+		if ( isset( $_POST[ self::META_LABEL ] ) ) {
+			$label = sanitize_text_field( wp_unslash( $_POST[ self::META_LABEL ] ) );
+			if ( '' !== $label ) {
+				update_term_meta( $term_id, self::META_LABEL, $label );
+			} else {
+				delete_term_meta( $term_id, self::META_LABEL );
+			}
+		}
+
 		if ( isset( $_POST[ self::META_TOOLTIP ] ) ) {
 			$tooltip = sanitize_text_field( wp_unslash( $_POST[ self::META_TOOLTIP ] ) );
 			if ( '' !== $tooltip ) {
@@ -325,9 +356,16 @@ class TermMeta extends AbstractModule {
 			? AttributeConfig::get_multicolor_layout_for_taxonomy( $term->taxonomy )
 			: ColorPattern::DEFAULT_LAYOUT;
 
+		// Button / Select show the term-level label when one is set.
+		$label = (string) get_term_meta( $term_id, self::META_LABEL, true );
+		$name  = $term instanceof \WP_Term ? $term->name : '';
+		if ( '' !== $label && in_array( $type, array( 'button', 'select' ), true ) ) {
+			$name = $label;
+		}
+
 		return self::render_preview(
 			$type,
-			$term instanceof \WP_Term ? $term->name : '',
+			$name,
 			(string) get_term_meta( $term_id, self::META_COLOR, true ),
 			absint( get_term_meta( $term_id, self::META_IMAGE, true ) ),
 			ColorPattern::normalize_colors( get_term_meta( $term_id, self::META_COLORS, true ) ),
@@ -402,7 +440,7 @@ class TermMeta extends AbstractModule {
 	 * switched back later.
 	 *
 	 * @param string $taxonomy Taxonomy name (e.g. 'pa_size').
-	 * @return array{type:string, label:string, color:bool, colors:bool, image:bool, tooltip:bool}
+	 * @return array{type:string, label:string, color:bool, colors:bool, image:bool, text:bool, tooltip:bool}
 	 */
 	private function get_field_visibility( string $taxonomy ): array {
 		$type = $this->get_taxonomy_swatch_type( $taxonomy );
@@ -421,6 +459,9 @@ class TermMeta extends AbstractModule {
 			'color'   => 'color' === $type,
 			'colors'  => 'multicolor' === $type,
 			'image'   => 'image' === $type,
+			// Button / Label and Select Dropdown render the option text, so they
+			// accept a term-level label (a global default for every product).
+			'text'    => in_array( $type, array( 'button', 'select' ), true ),
 			// Tooltips render on color, multi-color, image, and button swatches only.
 			'tooltip' => in_array( $type, array( 'color', 'multicolor', 'image', 'button' ), true ),
 		);

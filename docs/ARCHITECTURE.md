@@ -64,7 +64,7 @@ Do **not** reintroduce `filter: blur()` — it was removed at the user's request
 | Path | Responsibility |
 | --- | --- |
 | `src/Core/` | bootstrap, container, assets, hook names |
-| `src/Settings/` | settings page (tabs: General, Single Product, Product Loop, Styling, Tools), defaults, sanitation, settings export/import UI |
+| `src/Settings/` | settings page (tabs: General, Single Product, Product Loop, Styling, Tools, Documentation), defaults, sanitation, settings export/import UI. `SettingsRegistry` owns the page shell (menu, tabs, form, save) while each tab's markup lives in `Settings/Tabs/{General,Single,Loop,Styling,Tools}Tab.php` and `Settings/DocumentsTab.php` |
 | `src/Swatches/` | data provider, rendering, tooltip, type registry |
 | `src/Swatches/Types/` | button, color, multi-color, image, select renderers |
 | `src/Frontend/` | product-page and loop integration |
@@ -124,6 +124,10 @@ Saving happens in two ways, both routed through `ProductEditor::persist_swatch_c
 The endpoint requires the `edit_product` capability for the target product. Empty payloads delete the config meta, mirroring a normal save with the panel empty.
 
 The panel markup is built by `ProductEditor::get_panel_html()`, which is shared by the initial page render and the **GET** variant of the same REST route. After WooCommerce saves the Attributes tab it fires `woocommerce_attributes_saved`; the admin script listens for it and re-fetches the panel so newly added/removed option values appear without a page reload.
+
+The per-option table shows only the column used by the **resolved** type (`data-bpaswc-effective`): image → Swatch Image, color → Swatch Color, multicolor → Swatch Colors, button **and** select → **Swatch Label** (D-022). The inputs stay in the DOM when hidden, so switching the type back never drops previously saved per-option data. `data-bpaswc-inherited` holds the taxonomy/global type so choosing **Inherit Default** after a manual override restores it.
+
+**Global vs. custom attributes.** The "Override swatch settings for this attribute" checkbox is rendered only for taxonomy attributes, whose primary setup lives on the attribute and term screens; the card stays collapsed until it is ticked (D-023). A custom product attribute has no taxonomy screens, so its card is always open and a hidden `override_terms=1` is submitted.
 
 ## Settings export / import (Tools tab)
 

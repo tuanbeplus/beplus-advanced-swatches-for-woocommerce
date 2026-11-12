@@ -25,15 +25,98 @@ class DocumentsTab {
 	 *
 	 * @return array<int, array{id: string, label: string, icon: string}>
 	 */
+	/**
+	 * Top-level sections with their L2 accordion children for the TOC.
+	 *
+	 * Each child entry has:
+	 *   id    — matches the $content_key passed to accordion(), used as the
+	 *           button's id attribute (prefixed with "bpaswc-acc-btn-").
+	 *   label — text shown in the TOC.
+	 *
+	 * @return array<int, array{id:string, label:string, icon:string, children:array<int,array{id:string,label:string}>}>
+	 */
 	private static function sections(): array {
 		return array(
-			array( 'id' => 'getting-started',   'label' => 'Getting Started',            'icon' => 'dashicons-welcome-learn-more' ),
-			array( 'id' => 'swatch-types',       'label' => 'Swatch Types',               'icon' => 'dashicons-color-picker' ),
-			array( 'id' => 'settings-guide',     'label' => 'Settings Guide',             'icon' => 'dashicons-admin-generic' ),
-			array( 'id' => 'per-attribute',      'label' => 'Per-Attribute & Per-Product', 'icon' => 'dashicons-tag' ),
-			array( 'id' => 'hooks-filters',      'label' => 'Hooks & Filters',            'icon' => 'dashicons-editor-code' ),
-			array( 'id' => 'template-override',  'label' => 'Template Override',          'icon' => 'dashicons-layout' ),
-			array( 'id' => 'faq',                'label' => 'FAQ & Troubleshooting',      'icon' => 'dashicons-sos' ),
+			array(
+				'id'       => 'getting-started',
+				'label'    => 'Getting Started',
+				'icon'     => 'welcome-learn-more',
+				'children' => array(
+					array( 'id' => 'gs-requirements', 'label' => 'Requirements' ),
+					array( 'id' => 'gs-install',      'label' => 'Installation' ),
+					array( 'id' => 'gs-quickstart',   'label' => 'Quick Setup' ),
+				),
+			),
+			array(
+				'id'       => 'swatch-types',
+				'label'    => 'Swatch Types',
+				'icon'     => 'color-picker',
+				'children' => array(
+					array( 'id' => 'st-color',      'label' => 'Color Swatch' ),
+					array( 'id' => 'st-multicolor', 'label' => 'Multi-Color Swatch' ),
+					array( 'id' => 'st-image',      'label' => 'Image Swatch' ),
+					array( 'id' => 'st-button',     'label' => 'Button / Label' ),
+					array( 'id' => 'st-select',     'label' => 'Select Dropdown' ),
+				),
+			),
+			array(
+				'id'       => 'settings-guide',
+				'label'    => 'Settings Guide',
+				'icon'     => 'admin-generic',
+				'children' => array(
+					array( 'id' => 'sg-general', 'label' => 'General Tab' ),
+					array( 'id' => 'sg-single',  'label' => 'Single Product Tab' ),
+					array( 'id' => 'sg-loop',    'label' => 'Product Loop Tab' ),
+					array( 'id' => 'sg-styling', 'label' => 'Styling Tab' ),
+					array( 'id' => 'sg-tools',   'label' => 'Tools Tab' ),
+				),
+			),
+			array(
+				'id'       => 'per-attribute',
+				'label'    => 'Per-Attribute & Per-Product',
+				'icon'     => 'tag',
+				'children' => array(
+					array( 'id' => 'pa-taxonomy', 'label' => 'Attribute Settings' ),
+					array( 'id' => 'pa-terms',    'label' => 'Term-Level Data' ),
+					array( 'id' => 'pa-product',  'label' => 'Per-Product Overrides' ),
+				),
+			),
+			array(
+				'id'       => 'hooks-filters',
+				'label'    => 'Hooks & Filters',
+				'icon'     => 'editor-code',
+				'children' => array(
+					array( 'id' => 'hf-ext',    'label' => 'Extension Filters' ),
+					array( 'id' => 'hf-render', 'label' => 'Render Filters' ),
+					array( 'id' => 'hf-actions', 'label' => 'Action Hooks' ),
+					array( 'id' => 'hf-assets', 'label' => 'Asset Load Filters' ),
+				),
+			),
+			array(
+				'id'       => 'template-override',
+				'label'    => 'Template Override',
+				'icon'     => 'layout',
+				'children' => array(
+					array( 'id' => 'to-how',     'label' => 'How It Works' ),
+					array( 'id' => 'to-files',   'label' => 'File Reference' ),
+					array( 'id' => 'to-example', 'label' => 'Example' ),
+				),
+			),
+			array(
+				'id'       => 'faq',
+				'label'    => 'FAQ & Troubleshooting',
+				'icon'     => 'sos',
+				'children' => array(
+					array( 'id' => 'faq-0', 'label' => 'Swatches not showing?' ),
+					array( 'id' => 'faq-1', 'label' => 'Not in shop/archive?' ),
+					array( 'id' => 'faq-2', 'label' => 'Click not updating price?' ),
+					array( 'id' => 'faq-3', 'label' => 'Crossed out / dimmed?' ),
+					array( 'id' => 'faq-4', 'label' => 'Gallery images missing?' ),
+					array( 'id' => 'faq-5', 'label' => 'Styles not applying?' ),
+					array( 'id' => 'faq-6', 'label' => 'Shortcode outside product?' ),
+					array( 'id' => 'faq-7', 'label' => 'Add to block template?' ),
+				),
+			),
 		);
 	}
 
@@ -52,11 +135,27 @@ class DocumentsTab {
 				<p class="bpaswc-docs__toc-title"><?php esc_html_e( 'On this page', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 				<ol class="bpaswc-docs__toc-list">
 					<?php foreach ( $sections as $i => $s ) : ?>
-					<li>
-						<a href="#bpaswc-doc-<?php echo esc_attr( $s['id'] ); ?>" class="bpaswc-docs__toc-link" data-bpaswc-toc="<?php echo esc_attr( $s['id'] ); ?>">
+					<li class="bpaswc-docs__toc-item">
+						<a href="#bpaswc-doc-<?php echo esc_attr( $s['id'] ); ?>"
+							class="bpaswc-docs__toc-link bpaswc-docs__toc-link--l1"
+							data-bpaswc-toc="<?php echo esc_attr( $s['id'] ); ?>">
 							<span class="bpaswc-docs__toc-num"><?php echo esc_html( $i + 1 ); ?></span>
 							<?php echo esc_html( $s['label'] ); ?>
 						</a>
+						<?php if ( ! empty( $s['children'] ) ) : ?>
+						<ol class="bpaswc-docs__toc-children">
+							<?php foreach ( $s['children'] as $child ) : ?>
+							<li>
+								<a href="#bpaswc-acc-btn-<?php echo esc_attr( $child['id'] ); ?>"
+									class="bpaswc-docs__toc-link bpaswc-docs__toc-link--l2"
+									data-bpaswc-toc-child="<?php echo esc_attr( $child['id'] ); ?>"
+									data-bpaswc-toc-parent="<?php echo esc_attr( $s['id'] ); ?>">
+									<?php echo esc_html( $child['label'] ); ?>
+								</a>
+							</li>
+							<?php endforeach; ?>
+						</ol>
+						<?php endif; ?>
 					</li>
 					<?php endforeach; ?>
 				</ol>
@@ -119,11 +218,14 @@ class DocumentsTab {
 	 * @return void
 	 */
 	private static function accordion( string $title, string $content_key, callable $body, bool $open = false ): void {
-		$body_id  = 'bpaswc-acc-' . sanitize_html_class( $content_key );
-		$expanded = $open ? 'true' : 'false';
+		$body_id   = 'bpaswc-acc-' . sanitize_html_class( $content_key );
+		$btn_id    = 'bpaswc-acc-btn-' . sanitize_html_class( $content_key );
+		$expanded  = $open ? 'true' : 'false';
 		?>
-		<div class="bpaswc-docs__accordion<?php echo $open ? ' is-open' : ''; ?>">
+		<div class="bpaswc-docs__accordion<?php echo $open ? ' is-open' : ''; ?>"
+			data-bpaswc-acc="<?php echo esc_attr( $content_key ); ?>">
 			<button type="button"
+				id="<?php echo esc_attr( $btn_id ); ?>"
 				class="bpaswc-docs__acc-header"
 				aria-expanded="<?php echo esc_attr( $expanded ); ?>"
 				aria-controls="<?php echo esc_attr( $body_id ); ?>">
@@ -287,7 +389,8 @@ class DocumentsTab {
 			<p>A plain text button that displays the variation option name. Works for sizes, editions, or any text-based attribute.</p>
 			<ul>
 				<li><strong>Where to set it:</strong> Attribute → Swatch Type = <em>Button / Label</em>.</li>
-				<li>No extra term data required — the term name is used as the label automatically.</li>
+				<li>The option name is used as the label automatically — no term data required.</li>
+				<li><strong>Custom label:</strong> product data → <em>Swatches</em> → open the attribute card and type into the <em>Swatch Label</em> column (empty = option name). Useful to show <em>S / M / L</em> instead of <em>38 / 40 / 42</em>.</li>
 				<li><strong>Width:</strong> buttons size to their content; the global <em>Swatch Height</em> controls minimum height.</li>
 			</ul>
 			<?php
@@ -299,6 +402,7 @@ class DocumentsTab {
 			<ul>
 				<li>Use this type when a text list is preferred over visual swatches.</li>
 				<li>In the product loop, select-type attributes are automatically rendered as compact buttons (a dropdown is unusable in a product card).</li>
+				<li><strong>Custom option text:</strong> the <em>Swatch Label</em> field on the term screen sets a site-wide label, and the <em>Swatch Label</em> column in product data → <em>Swatches</em> overrides it for one product. Empty means "use the option name".</li>
 				<li>Set globally via <strong>Settings → General → Default Swatch Type</strong> or per-attribute.</li>
 			</ul>
 			<?php
@@ -450,6 +554,7 @@ class DocumentsTab {
 				<li><strong>Swatch Color</strong> — hex color for <em>Color</em> type.</li>
 				<li><strong>Swatch Colors</strong> — 2–5 hex colors for <em>Multi-Color</em> type.</li>
 				<li><strong>Swatch Image</strong> — attachment image for <em>Image</em> type.</li>
+				<li><strong>Swatch Label</strong> — custom text for <em>Button / Label</em> and <em>Select Dropdown</em> types (site-wide default; a product can override it).</li>
 				<li><strong>Tooltip Text</strong> — custom tooltip overriding the term name.</li>
 			</ul>
 			<p>Only the fields relevant to the attribute's configured type are displayed.</p>
@@ -459,14 +564,15 @@ class DocumentsTab {
 
 		self::accordion( 'Per-Product Overrides', 'pa-product', function () {
 			?>
-			<p>Open any variable product in the editor and find the <strong>Swatches</strong> tab in the Product Data panel. Here you can override, for each attribute on that product:</p>
+			<p>Open any variable product in the editor and find the <strong>Swatches</strong> tab in the Product Data panel. Each variation attribute gets a card with:</p>
 			<ul>
 				<li><strong>Type</strong> — swatch type (overrides attribute &amp; global).</li>
 				<li><strong>Shape</strong> — shape override.</li>
 				<li><strong>Size (px)</strong> — custom swatch size for just this attribute.</li>
 				<li><strong>Show in Loop</strong> — per-product loop visibility.</li>
-				<li><strong>Per-term data</strong> — color, image, and tooltip for individual options, independent of the global term settings.</li>
+				<li><strong>Per-term data</strong> — the column matching the resolved type: <em>Swatch Image</em>, <em>Swatch Color</em>, <em>Swatch Colors</em>, or <em>Swatch Label</em> (Button / Select). These override the term-level values for this product only.</li>
 			</ul>
+			<p><strong>Global vs. custom attributes.</strong> A <em>global attribute</em> (e.g. <em>Size</em>, <em>Color</em>) is configured site-wide on the attribute and term screens, so its card stays collapsed until you tick <strong>Override swatch settings for this attribute</strong>. A <em>custom product attribute</em> exists only on this product and has no taxonomy screens, so its card is always open — there is nothing to opt in to.</p>
 			<p>Click <strong>Save Swatches</strong> in the panel to persist changes (saved to <code>_bpaswc_swatch_config</code> post meta via the REST API).</p>
 			<?php
 			self::youtube( '', 'Per-product swatch overrides' );

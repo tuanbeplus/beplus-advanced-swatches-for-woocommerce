@@ -1,12 +1,12 @@
 # AGENTS.md — Working Log & Notes for AI Agents
 
 > Shared working memory for AI coding agents (and humans) on this plugin.
-> Last updated: **2026-11-06** by **deepseek-v4.1-flash**.
+> Last updated: **2026-11-12** by **deepseek-v4.1-flash**.
 
 **Why this file is short:** `AGENTS.md` is injected into every AI request, so it
 holds only the rules, environment gotchas and current state. The full
 append-only task history lives in **[`docs/TASK_LOG.md`](docs/TASK_LOG.md)**
-(34 entries, ~95 KB) and is read only when you need the background of a
+(66 entries, ~141 KB) and is read only when you need the background of a
 specific change.
 
 ---
@@ -114,6 +114,64 @@ and say so in one line here instead of repeating the reasoning.
 
 Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LOG.md).
 
+- **2026-11-12 — Product Swatches tab: per-type columns + Button/Select labels + toggle scope.**
+  Each type shows only its own column; **Button / Label and Select Dropdown** get an editable
+  **Swatch Label** (`terms.<slug>.label` product override → `bpaswc_label` term default → name,
+  D-022); Select also rewrites the native `<option>` via `woocommerce_variation_option_name`.
+  The "Override swatch settings" toggle now exists **only for global attributes**; custom
+  attributes are always open (D-023). The option-name slug description was removed.
+  "Inherit Default" restores the resolved type (`data-bpaswc-inherited`).
+- **2026-11-11 — Swatches-tab audit (64 assertions, real DB).** Render, persist
+  (REST + Update), sanitisation, empty state and JS payload all verified. Fixed the
+  image tip staying hidden after an AJAX panel refresh (`$has_image_type` server-side).
+- **2026-11-11 — SettingsRegistry split by tab.** Tab markup moved to
+  `src/Settings/Tabs/{General,Single,Loop,Styling,Tools}Tab.php`; registry is now
+  page shell only (1108→447 lines). `docs/` added to `.distignore`.
+- **2026-11-11 — Override toggle: card collapses entirely.** For every swatch type the
+  card body (`__controls` + terms table) is hidden until the "Override swatch settings
+  for this attribute" checkbox in the title is checked. State persisted as
+  `override_terms` in the product config.
+- **2026-11-11 — Overview edit link: removed `#bpaswc_swatches_panel` hash.**
+- **2026-11-11 — Fix: multicolor preview not updating + Save missing colors.**
+  `setPath()` handles empty key `[]` as array push; `updateMulticolorPreview()` on change.
+- **2026-11-11 — Image tip notice: show only when image type selected in product panel.**
+- **2026-11-11 — Fix: color picker input misaligned — flex→block on color-row.**
+  `display:block; white-space:nowrap` matches term screen; Remove as `inline-block`.
+- **2026-11-11 — Fix: wp-picker-holder in flow pushes rows down in product panel.**
+  `position:relative` on `.wp-picker-container`; `position:absolute; top:100%` on holder.
+- **2026-11-11 — Fix: box-sizing wildcard breaking WP color picker in panel.**
+  Reset `.wp-picker-container *` back to `content-box` after the `* { border-box }` rule.
+- **2026-11-11 — Fix: color picker clipped by bpaswc-attr-card overflow:hidden.**
+  Removed `overflow:hidden` from card; border-radius via `:first/:last-child`;
+  global `wp-picker-holder { z-index:9999 }` in panel; `overflow:visible` on `td`.
+- **2026-11-11 — Fix: color picker broken layout in product multicolor repeater.**
+  `display:block` on cell/repeater; `position:relative` on each row to anchor picker.
+- **2026-11-11 — Fix: multicolor preview not reset when all rows removed.**
+- **2026-11-11 — Fix: cannot remove color row in ProductEditor.** `data-min="0"` on
+  product panel repeater; JS fallback `||2` → explicit undefined check.
+- **2026-11-11 — ProductEditor multicolor: 0 default rows** (user adds manually).
+- **2026-11-11 — Fix multicolor picker in ProductEditor.** Replaced text input with
+  color picker repeater; fixed JS `syncColorRepeaterState` / add-color to work in
+  both term screen and product panel (no `.bpaswc-term-field` dependency).
+- **2026-11-10 — Docs TOC L2: active regardless of accordion open/closed state.**
+  Removed `aria-expanded` filter from `updateToc()`; L2 highlights on scroll always.
+- **2026-11-10 — Docs TOC: spy-lock fixes click vs scroll conflict.** `lockSpy(ms)`
+  pauses `updateToc()` during programmatic scroll so click-active isn't overridden.
+- **2026-11-10 — Docs TOC scroll-spy rewrite.** Replaced `rootMargin` trick with
+  position-based approach: `Map<Element,top>` + `updateToc()` picks element with
+  `top <= 30% viewport`; rAF scroll listener for smooth mid-scroll updates.
+- **2026-11-10 — Docs TOC: scrollable, wider, compact.** `max-height:calc(100vh-80px)`
+  + `overflow-y:auto` on list; 4px webkit scrollbar; column 224→256px.
+- **2026-11-10 — Docs TOC: L2 always open, no active dot.** `__toc-children`
+  always `display:block`; removed `is-expanded` JS toggle; removed L2 dot bullet.
+- **2026-11-10 — Lint fix (docs tab scss).** 3 stylelint errors fixed in
+  `admin.scss`; D-021 added to `docs/DECISIONS.md`.
+- **2026-11-10 — Docs tab: 2-level TOC.** Each L1 section now has L2 children
+  (accordion items) in the TOC; click L2 opens accordion + scrolls; dual
+  IntersectionObserver scroll-spy tracks L1 sections and L2 acc buttons.
+- **2026-11-10 — Docs tab: spacing/font polish + table scroll fix.** Increased
+  font sizes & spacing throughout; added `__table-wrap` scroll container; fixed
+  `overflow:hidden` on accordion clipping wide tables; FAQ headings → questions.
 - **2026-11-09 — Documentation tab (D-021).** New `DocumentsTab` class renders a
   full English docs page (7 sections, accordion, TOC scroll-spy, YouTube embed
   helper) as a read-only Settings tab. Save button hidden on this tab. YouTube

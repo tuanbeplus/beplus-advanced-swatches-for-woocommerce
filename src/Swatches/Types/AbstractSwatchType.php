@@ -112,10 +112,21 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	/**
 	 * The accessible name for a swatch (term name, falling back to the slug).
 	 *
+	 * Button / Label swatches can override their visible text; the custom label
+	 * is what shoppers see, so it is also the accessible name (WCAG 2.5.3 —
+	 * label in name). Other types ignore the label: their chip has no text.
+	 *
 	 * @param array<string, mixed> $term_data Term data.
 	 * @return string
 	 */
 	protected function accessible_name( array $term_data ): string {
+		if ( 'button' === $this->get_type() ) {
+			$label = isset( $term_data['label'] ) ? trim( (string) $term_data['label'] ) : '';
+			if ( '' !== $label ) {
+				return $label;
+			}
+		}
+
 		$name = isset( $term_data['name'] ) ? trim( (string) $term_data['name'] ) : '';
 
 		if ( '' !== $name ) {

@@ -216,3 +216,91 @@ directly. Do not reuse the partial-update route for import: merging would keep
 stale fields the file intentionally omits. `hide` as an out-of-stock style hides
 the swatch entirely, which is a deliberate trade-off (see D-019).
 
+
+## D-021 — Documentation tab is a read-only PHP class outside the settings form
+
+**Context:** A "Documentation" tab was added to the plugin settings page
+(WooCommerce → Swatches Settings) to provide inline user and developer docs
+without requiring internet access.
+
+**Decision:**
+- All content lives in `src/Settings/DocumentsTab::render()` as static PHP/HTML —
+  no Markdown parser, no external fetch, no database reads.
+- The tab panel is rendered **outside** the `<form action="options.php">` element
+  so there are no accidental form fields that could corrupt the settings option.
+- The Save Changes button is hidden via JS (`noSaveTabs` array in `initDocsTab`)
+  whenever the Documents tab is active, matching the same pattern used by the
+  Tools tab.
+- A two-level TOC (L1 = sections, L2 = accordion items) is rendered server-side
+  and activated client-side by two independent `IntersectionObserver` instances.
+  Clicking an L2 link opens its accordion then scrolls to it (220 ms delay to
+  let the slide animation complete).
+- YouTube video embeds use `youtube-nocookie.com` and are activated by replacing
+  the empty string `''` in each `self::youtube( '', '...' )` call with the real
+  11-character video ID; until then a styled placeholder is shown.
+- Tables that contain long hook/filter names are wrapped in
+  `.bpaswc-docs__table-wrap` (horizontally scrollable); the accordion wrapper
+  does **not** carry `overflow:hidden` to avoid clipping those wrappers.
+
+**Consequence:** To update or extend documentation, edit `DocumentsTab.php`
+only — never hand-edit compiled assets. Adding a new accordion item requires a
+matching entry in the `children[]` array of `sections()` to appear in the TOC.
+
+## D-022 — Button / Select option text can be relabelled (product override → term default)
+
+**Context:** Button / Label and Select Dropdown render the attribute option name
+(`40`, `White`, …). Stores often want different visible text (`M`, `Bản giới hạn`)
+without renaming the taxonomy term — renaming changes the term slug, and
+WooCommerce matches variations against `attribute_pa_*` slugs.
+
+**Decision:**
+- **Two levels, product wins:**
+  1. Per-product override — `_bpaswc_swatch_config → attributes.<attr>.terms.<slug>.label`
+     (edited in product data → Swatches; `sanitize_text_field`; empty = fall through).
+  2. Term default — `bpaswc_label` term meta, edited on the attribute term screen for
+     `button` / `select` attributes (global attributes only; custom attributes have no
+     taxonomy screen and use the product override alone).
+  3. Otherwise the term/option name.
+- **Button / Label** renders the effective label as the item text **and** the accessible
+  name (WCAG 2.5.3 label-in-name). `AbstractSwatchType::accessible_name()` only honours
+  `label` for the `button` type — color / image / multi-color keep the term name.
+- **Select Dropdown** rewrites the native `<option>` text via
+  `woocommerce_variation_option_name` (`SingleProduct::filter_variation_option_name`).
+  WooCommerce passes the `WP_Term` for taxonomy attributes and **NULL** for custom ones
+  (the option text arrives in `$name`) — handle both. Skipped when `$product` is not a
+  variable product (e.g. the cart-item filter reuses the same name). `SelectSwatch`
+  applies the same label to its own markup (block/shortcode, and the loop, which renders
+  select attributes as buttons).
+- Option **slugs/values are never touched**, so variation matching, the native
+  `<select>` values and availability logic stay intact.
+- `SwatchOverview::count_configured_terms()` counts a label as configured data, and
+  `uninstall.php` deletes `bpaswc_label`.
+
+**Consequence:** Visible text can change without touching term names. A label saved
+while another type was active is kept in the DOM/meta while its column is hidden, so
+switching back never loses it.
+
+## D-023 — "Override swatch settings" exists only for global attributes
+
+**Context:** Global (taxonomy) attributes are configured site-wide: type / shape /
+layout / loop on **Products → Attributes**, and color / image / colors / label /
+tooltip on the **term screens**. A product needs an explicit opt-in before its own
+panel replaces that site-wide setup. A **custom product attribute** is stored on the
+product itself (`_product_attributes`) — it has no taxonomy, no term meta and no
+site-wide screen, so the product panel is its only editor.
+
+**Decision:**
+- The checkbox **Override swatch settings for this attribute** is rendered only for
+  taxonomy attributes (`$attr_obj->is_taxonomy() === true`). Until it is ticked, the
+  card body (controls + per-option table) stays collapsed.
+- Custom attributes render a hidden `override_terms=1`, get the
+  `bpaswc-override-on` class server-side, and are always open. `persist_swatch_config()`
+  keeps storing `override_terms` (`1`/`0`) — it is UI state only.
+- `data-bpaswc-inherited` carries the taxonomy/global type so choosing **Inherit
+  Default** after a manual override restores it (the JS previously kept the last
+  selection).
+
+**Consequence:** Do not add the toggle to custom attributes, and do not gate their
+per-product data on it — asking a custom attribute to "override" itself is meaningless.
+If a new per-attribute setting is added, decide explicitly which level owns it (D-022
+shows the expected hierarchy for per-option values).

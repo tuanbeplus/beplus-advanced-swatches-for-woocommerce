@@ -414,6 +414,22 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		box-sizing: border-box;
 	}
 
+	// WP color picker uses content-box sizing internally — undo the wildcard above.
+	.wp-picker-container,
+	.wp-picker-container *,
+	.wp-picker-container *::before,
+	.wp-picker-container *::after,
+	.wp-picker-holder,
+	.wp-picker-holder * {
+		box-sizing: content-box;
+	}
+
+	// WP color picker dropdown must float above all panel content.
+	.wp-picker-holder {
+		position: absolute;
+		z-index: 9999;
+	}
+
 	// Guided notices.
 	.bpaswc-product-notice {
 		display: flex;
@@ -512,6 +528,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 				margin: 0;
 				color: $bpaswc-admin-muted;
 				font-size: 12.5px;
+				line-height: 1.4;
 			}
 		}
 	}
@@ -548,7 +565,16 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		border-radius: $bpaswc-admin-radius;
 		background: #fff;
 		box-shadow: $bpaswc-admin-shadow;
-		overflow: hidden;
+
+		// Do NOT use overflow:hidden — it clips wp-picker-holder dropdowns.
+		// Apply border-radius to direct children instead.
+		> :first-child {
+			border-radius: $bpaswc-admin-radius $bpaswc-admin-radius 0 0;
+		}
+
+		> :last-child {
+			border-radius: 0 0 $bpaswc-admin-radius $bpaswc-admin-radius;
+		}
 
 		// Show only the field that matches the selected swatch type.
 		&[data-bpaswc-effective='image'] {
@@ -578,10 +604,41 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			}
 		}
 
+		// Button / Label and Select Dropdown render the option text, so they get
+		// an editable "Swatch Label" column instead of the image/color ones.
 		&[data-bpaswc-effective='button'],
 		&[data-bpaswc-effective='select'] {
+			.bpaswc-col--image,
+			.bpaswc-col--color,
+			.bpaswc-col--multicolor {
+				display: none;
+			}
+
+			.bpaswc-col--label {
+				display: table-cell;
+			}
+		}
+
+		// The label column only exists for the text-based types.
+		&:not([data-bpaswc-effective='button'], [data-bpaswc-effective='select']) {
+			.bpaswc-col--label {
+				display: none;
+			}
+		}
+
+		// The whole card body (settings controls + per-option table) is opt-in:
+		// it stays collapsed until the "Override" toggle in the title is checked
+		// (or immediately for custom attributes, whose card is always open).
+		&:not(.bpaswc-override-on) {
+			.bpaswc-attr-card__controls,
 			.bpaswc-terms-table {
 				display: none;
+			}
+
+			// Collapsed card: the title is the last visible row, so drop the
+			// divider that would otherwise double up with the card border.
+			.bpaswc-attr-card__title {
+				border-bottom: 0;
 			}
 		}
 	}
@@ -611,6 +668,35 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			font-weight: 600;
 			text-transform: uppercase;
 			letter-spacing: 0.04em;
+		}
+
+		// Override toggle — plain checkbox + label, matching the
+		// "Display in the Products Archive / Loop" control style.
+		.bpaswc-attr-card__override-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			margin: 0 0 0 16px;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: $bpaswc-admin-muted;
+			font-size: 12px;
+			font-weight: 600;
+			line-height: 1.4;
+			cursor: pointer;
+			white-space: nowrap;
+			transition: color 0.12s ease;
+
+			input[type='checkbox'] {
+				margin: 0;
+				cursor: pointer;
+			}
+
+			&:hover,
+			&:focus-within {
+				color: $bpaswc-admin-accent;
+			}
 		}
 	}
 
@@ -681,6 +767,9 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			text-align: left;
 			border-top: 1px solid $bpaswc-admin-border;
 			vertical-align: middle;
+
+			// Allow wp-picker-holder dropdowns to escape the cell boundaries.
+			overflow: visible;
 		}
 
 		thead th {
@@ -701,6 +790,11 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			strong {
 				font-size: 13px;
 			}
+		}
+
+		.bpaswc-term-label {
+			width: 100%;
+			max-width: 220px;
 		}
 
 		.bpaswc-term-media {
@@ -738,13 +832,78 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		}
 
 		.bpaswc-multicolor-cell {
-			display: flex;
-			align-items: center;
-			gap: 8px;
+			display: block; // block so picker dropdown can overflow freely
 
+			// Legacy text input (kept for graceful degradation).
 			.bpaswc-multicolor-input {
 				width: 210px;
 				margin: 0;
+			}
+
+			// Color picker repeater inside product panel.
+			.bpaswc-colors-repeater--product {
+				display: block;
+				min-width: 180px;
+			}
+
+			// Each color row: picker + remove button.
+			// Use inline-block (not flex) so WP's own picker JS/CSS lays
+			// out the trigger, input-wrap and dropdown exactly as it does
+			// on the term screen. The Remove link sits as an inline sibling.
+			.bpaswc-color-row {
+				display: block;
+				margin-bottom: 6px;
+				white-space: nowrap; // keep picker + Remove on one line
+
+				.wp-picker-container {
+					position: relative; // anchor for the absolute dropdown
+					display: inline-block;
+					vertical-align: middle;
+					white-space: normal; // let picker internals wrap normally
+
+					.wp-color-result.button {
+						margin: 0;
+						vertical-align: middle;
+
+						.wp-color-result-text {
+							height: 32px;
+						}
+					}
+
+					input[type='text'].wp-color-picker {
+						width: 6.5em !important;
+						height: 30px;
+						vertical-align: middle;
+						position: relative;
+    					left: 70px;
+					}
+
+					// Out of flow so it doesn't push sibling rows down.
+					.wp-picker-holder {
+						position: absolute;
+						top: 100%;
+						left: 0;
+						z-index: 9999;
+						margin-top: 2px;
+					}
+				}
+
+				.bpaswc-remove-color {
+					display: inline-block;
+					vertical-align: middle;
+					margin-left: 6px;
+				}
+			}
+
+			.bpaswc-multicolor-actions {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				margin: 4px 0 0;
+
+				.button {
+					margin: 0;
+				}
 			}
 		}
 
@@ -905,9 +1064,9 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		display: inline-flex;
 		gap: 5px;
 		align-items: center;
-		padding: 2px 8px;
+		padding: 4px;
 		border: 1px solid $bpaswc-admin-border;
-		border-radius: 999px;
+		border-radius: 4px;
 		background: #fff;
 		font-size: 12px;
 	}
@@ -929,7 +1088,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 
 .bpaswc-docs {
 	display: grid;
-	grid-template-columns: 224px 1fr;
+	grid-template-columns: 256px 1fr;
 	gap: 32px;
 	align-items: start;
 	margin-top: 8px;
@@ -938,46 +1097,97 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 	&__toc {
 		position: sticky;
 		top: 32px;
-		padding: 18px 16px;
+
+		// Cap height so the TOC never overflows the viewport; scroll within it.
+		max-height: calc(100vh - 80px);
+		display: flex;
+		flex-direction: column;
+		padding: 0;
 		border: 1px solid $bpaswc-admin-border;
 		border-radius: $bpaswc-admin-radius;
 		background: #fff;
 		box-shadow: $bpaswc-admin-shadow;
+
+		// Clips the scrollable list to the rounded corners.
+		overflow: hidden;
 	}
 
 	&__toc-title {
-		margin: 0 0 12px;
-		font-size: 11px;
+		flex: 0 0 auto;
+		margin: 0;
+		padding: 14px 16px 12px;
+		font-size: 10.5px;
 		font-weight: 700;
-		letter-spacing: 0.07em;
+		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		color: $bpaswc-admin-muted;
+		border-bottom: 1px solid $bpaswc-admin-border;
 	}
 
 	&__toc-list {
+		flex: 1 1 auto;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		margin: 0;
-		padding: 0;
+		padding: 8px 8px 10px;
 		list-style: none;
+
+		// Thin, elegant scrollbar (webkit).
+		&::-webkit-scrollbar {
+			width: 4px;
+		}
+
+		&::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		&::-webkit-scrollbar-thumb {
+			border-radius: 99px;
+			background: $bpaswc-admin-border;
+
+			&:hover {
+				background: #c3c5c8;
+			}
+		}
+
+		// Firefox thin scrollbar.
+		scrollbar-width: thin;
+		scrollbar-color: $bpaswc-admin-border transparent;
 
 		li {
 			margin: 0;
 		}
 
 		li + li {
-			margin-top: 2px;
+			margin-top: 1px;
 		}
 	}
 
+	// L1 item — wraps the link + children list.
+	&__toc-item {
+		margin-bottom: 2px;
+	}
+
+	// L2 children list — always visible.
+	&__toc-children {
+		display: block;
+		margin: 1px 0 4px 30px;
+		padding: 0 0 0 8px;
+		list-style: none;
+		border-left: 2px solid $bpaswc-admin-border;
+
+		li + li {
+			margin-top: 0;
+		}
+	}
+
+	// Shared link base.
 	&__toc-link {
 		display: flex;
 		align-items: center;
-		gap: 9px;
-		padding: 7px 9px;
+		gap: 8px;
+		padding: 6px 8px;
 		border-radius: 5px;
-		color: $bpaswc-admin-muted;
-		font-size: 13px;
-		font-weight: 500;
-		line-height: 1.4;
 		text-decoration: none;
 		transition: background 0.12s ease, color 0.12s ease;
 
@@ -987,6 +1197,14 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 			color: $bpaswc-admin-accent;
 			box-shadow: none;
 		}
+	}
+
+	// L1 link styles.
+	&__toc-link--l1 {
+		color: $bpaswc-admin-muted;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.35;
 
 		&.is-active {
 			background: rgb(127 84 179 / 10%);
@@ -995,20 +1213,41 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		}
 	}
 
+	// L2 link styles — compact, no badge.
+	&__toc-link--l2 {
+		padding: 4px 7px;
+		color: $bpaswc-admin-muted;
+		font-size: 12px;
+		font-weight: 400;
+		line-height: 1.35;
+
+		&:hover,
+		&:focus {
+			color: $bpaswc-admin-accent;
+			background: rgb(127 84 179 / 5%);
+		}
+
+		&.is-active {
+			color: $bpaswc-admin-accent;
+			font-weight: 600;
+			background: transparent;
+		}
+	}
+
 	&__toc-num {
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		flex: 0 0 auto;
-		width: 21px;
-		height: 21px;
+		width: 19px;
+		height: 19px;
 		border-radius: 50%;
 		background: $bpaswc-admin-bg;
 		color: $bpaswc-admin-muted;
-		font-size: 11px;
+		font-size: 10.5px;
 		font-weight: 700;
 
-		.bpaswc-docs__toc-link.is-active & {
+		.bpaswc-docs__toc-link--l1.is-active & {
 			background: $bpaswc-admin-accent;
 			color: #fff;
 		}
@@ -1066,6 +1305,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		border: 1px solid $bpaswc-admin-border;
 		border-radius: 7px;
 		margin-bottom: 10px;
+
 		// Do NOT set overflow:hidden here — it would clip horizontally-scrollable tables.
 		transition: box-shadow 0.15s ease;
 
@@ -1451,6 +1691,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 
 		&__toc {
 			position: static;
+
 			// Horizontal scroll for TOC links on mobile
 			&-list {
 				display: flex;
@@ -1470,7 +1711,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		}
 
 		&__acc-inner {
-			padding: 16px 16px;
+			padding: 16px;
 		}
 	}
 }

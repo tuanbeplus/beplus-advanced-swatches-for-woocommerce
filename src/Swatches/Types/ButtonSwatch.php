@@ -53,7 +53,7 @@ class ButtonSwatch extends AbstractSwatchType {
 		$html .= $this->render_state_layer();
 		$html .= sprintf(
 			'<span class="bpaswc-swatch-item__label">%s</span>',
-			esc_html( $term_data['name'] ?? '' )
+			esc_html( $this->accessible_name( $term_data ) )
 		);
 		$html .= $this->render_tooltip( $term_data, $settings, $tooltip_id );
 		$html .= '</span>';
