@@ -573,6 +573,7 @@ class DocumentsTab {
 				<li><strong>Per-term data</strong> — the column matching the resolved type: <em>Swatch Image</em>, <em>Swatch Color</em>, <em>Swatch Colors</em>, or <em>Swatch Label</em> (Button / Select). These override the term-level values for this product only.</li>
 			</ul>
 			<p><strong>Global vs. custom attributes.</strong> A <em>global attribute</em> (e.g. <em>Size</em>, <em>Color</em>) is configured site-wide on the attribute and term screens, so its card stays collapsed until you tick <strong>Override swatch settings for this attribute</strong>. A <em>custom product attribute</em> exists only on this product and has no taxonomy screens, so its card is always open — there is nothing to opt in to.</p>
+			<p><strong>Un-ticking stops the override.</strong> The values are kept in the database (so ticking again restores them), but the attribute falls back to its type, shape, loop visibility and term data (image / colour / label / tooltip). Click <strong>Save Swatches</strong> for the change to take effect on the front end.</p>
 			<p>Click <strong>Save Swatches</strong> in the panel to persist changes (saved to <code>_bpaswc_swatch_config</code> post meta via the REST API).</p>
 			<?php
 			self::youtube( '', 'Per-product swatch overrides' );

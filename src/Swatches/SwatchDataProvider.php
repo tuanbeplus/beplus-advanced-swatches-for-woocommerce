@@ -182,23 +182,78 @@ class SwatchDataProvider extends AbstractModule {
 	 * @return bool
 	 */
 	private function is_loop_visible( string $attribute_name, string $taxonomy, array $product_config ): bool {
-		$attr_key = sanitize_title( $attribute_name );
-		$buckets  = array();
+		$bucket = $this->get_attribute_config( $product_config, $attribute_name );
 
-		if ( isset( $product_config['attributes'][ $attribute_name ] ) && is_array( $product_config['attributes'][ $attribute_name ] ) ) {
-			$buckets[] = $product_config['attributes'][ $attribute_name ];
-		}
-		if ( isset( $product_config['attributes'][ $attr_key ] ) && is_array( $product_config['attributes'][ $attr_key ] ) ) {
-			$buckets[] = $product_config['attributes'][ $attr_key ];
-		}
-
-		foreach ( $buckets as $bucket ) {
-			if ( isset( $bucket['loop'] ) ) {
-				return 'no' !== $bucket['loop'];
-			}
+		if ( isset( $bucket['loop'] ) ) {
+			return 'no' !== $bucket['loop'];
 		}
 
 		return AttributeConfig::is_loop_visible_for_taxonomy( $taxonomy );
+	}
+
+	/**
+	 * Read a product's config for one attribute, but only while its
+	 * "Override swatch settings" toggle is enabled.
+	 *
+	 * The saved map is kept when the toggle is off (unchecking must never
+	 * destroy data), but an unchecked attribute has to behave exactly like an
+	 * unconfigured one: the attribute taxonomy, the term data and the global
+	 * settings win. This keeps the front end in sync with what the panel shows
+	 * — a collapsed card means "these values are not used".
+	 *
+	 * @param array<string, mixed> $product_config Per-product config.
+	 * @param string               $attribute_name Attribute key.
+	 * @return array<string, mixed> Attribute config, or an empty array when the override is off.
+	 */
+	private function get_attribute_config( array $product_config, string $attribute_name ): array {
+		$attributes = $product_config['attributes'] ?? null;
+		if ( empty( $attributes ) || ! is_array( $attributes ) ) {
+			return array();
+		}
+
+		$candidates = array_unique(
+			array_filter(
+				array(
+					$attribute_name,
+					sanitize_title( $attribute_name ),
+					$this->normalize_attribute_key( $attribute_name ),
+				)
+			)
+		);
+
+		foreach ( $candidates as $key ) {
+			if ( ! isset( $attributes[ $key ] ) || ! is_array( $attributes[ $key ] ) ) {
+				continue;
+			}
+
+			$bucket = $attributes[ $key ];
+
+			return $this->is_override_enabled( $attribute_name, $bucket ) ? $bucket : array();
+		}
+
+		return array();
+	}
+
+	/**
+	 * Whether an attribute config bucket is active.
+	 *
+	 * @param string               $attribute_name Attribute key.
+	 * @param array<string, mixed> $bucket         Saved config for the attribute.
+	 * @return bool
+	 */
+	private function is_override_enabled( string $attribute_name, array $bucket ): bool {
+		if ( array_key_exists( 'override_terms', $bucket ) ) {
+			return ! empty( $bucket['override_terms'] ) && '0' !== (string) $bucket['override_terms'];
+		}
+
+		// Legacy config saved before the toggle existed. A custom product
+		// attribute has no taxonomy/term screens, so the product panel is its
+		// only editor — keep using it. A global attribute is configured
+		// site-wide, and the panel renders it unchecked, so the front end must
+		// fall back until the admin opts in.
+		$taxonomy = 0 === strpos( $attribute_name, 'attribute_' ) ? substr( $attribute_name, 10 ) : $attribute_name;
+
+		return ! taxonomy_exists( $taxonomy );
 	}
 
 	/**
@@ -648,33 +703,22 @@ class SwatchDataProvider extends AbstractModule {
 	private function find_term_overrides( array $product_config, string $attribute_name, string $option ): array {
 		$option = (string) $option;
 
-		$attr_keys = array_unique(
-			array_filter(
-				array(
-					$attribute_name,
-					sanitize_title( $attribute_name ),
-					$this->normalize_attribute_key( $attribute_name ),
-					'attribute_' . $this->normalize_attribute_key( $attribute_name ),
-				)
-			)
-		);
+		$bucket = $this->get_attribute_config( $product_config, $attribute_name );
+		$terms  = $bucket['terms'] ?? null;
+
+		if ( empty( $terms ) || ! is_array( $terms ) ) {
+			return array();
+		}
 
 		$opt_key = sanitize_title( $option );
 
-		foreach ( $attr_keys as $attr_key ) {
-			$terms = $product_config['attributes'][ $attr_key ]['terms'] ?? null;
-			if ( empty( $terms ) || ! is_array( $terms ) ) {
+		foreach ( $terms as $saved_key => $saved_overrides ) {
+			if ( ! is_array( $saved_overrides ) ) {
 				continue;
 			}
 
-			foreach ( $terms as $saved_key => $saved_overrides ) {
-				if ( ! is_array( $saved_overrides ) ) {
-					continue;
-				}
-
-				if ( (string) $saved_key === $option || sanitize_title( (string) $saved_key ) === $opt_key ) {
-					return $saved_overrides;
-				}
+			if ( (string) $saved_key === $option || sanitize_title( (string) $saved_key ) === $opt_key ) {
+				return $saved_overrides;
 			}
 		}
 
@@ -702,14 +746,10 @@ class SwatchDataProvider extends AbstractModule {
 	 * @return string
 	 */
 	private function resolve_type( string $attribute_name, string $taxonomy, array $settings, array $product_config ): string {
-		$attr_key = sanitize_title( $attribute_name );
-
-		// 1. Per-attribute product override.
-		$per_attr_type = $product_config['attributes'][ $attribute_name ]['type']
-			?? $product_config['attributes'][ $attr_key ]['type']
-			?? '';
+		// 1. Per-attribute product override (only while the override toggle is on).
+		$per_attr_type = (string) ( $this->get_attribute_config( $product_config, $attribute_name )['type'] ?? '' );
 		if ( ! empty( $per_attr_type ) && 'default' !== $per_attr_type ) {
-			return in_array( $per_attr_type, array( 'select', 'color', 'multicolor', 'image', 'button' ), true ) ? (string) $per_attr_type : 'select';
+			return in_array( $per_attr_type, array( 'select', 'color', 'multicolor', 'image', 'button' ), true ) ? $per_attr_type : 'select';
 		}
 
 		// 2. Global taxonomy setting.
@@ -752,11 +792,7 @@ class SwatchDataProvider extends AbstractModule {
 	 * @return int Pixel size, or 0 to inherit global.
 	 */
 	private function resolve_size( string $attribute_name, array $product_config ): int {
-		$attr_key = sanitize_title( $attribute_name );
-
-		$size = $product_config['attributes'][ $attribute_name ]['size']
-			?? $product_config['attributes'][ $attr_key ]['size']
-			?? 0;
+		$size = $this->get_attribute_config( $product_config, $attribute_name )['size'] ?? 0;
 
 		return absint( $size );
 	}
@@ -770,14 +806,10 @@ class SwatchDataProvider extends AbstractModule {
 	 * @return string
 	 */
 	private function resolve_shape( string $attribute_name, string $taxonomy, array $product_config ): string {
-		$attr_key = sanitize_title( $attribute_name );
-
-		// 1. Per-attribute product override.
-		$per_attr_shape = $product_config['attributes'][ $attribute_name ]['shape']
-			?? $product_config['attributes'][ $attr_key ]['shape']
-			?? '';
+		// 1. Per-attribute product override (only while the override toggle is on).
+		$per_attr_shape = (string) ( $this->get_attribute_config( $product_config, $attribute_name )['shape'] ?? '' );
 		if ( ! empty( $per_attr_shape ) && 'default' !== $per_attr_shape ) {
-			return (string) $per_attr_shape;
+			return $per_attr_shape;
 		}
 
 		// 2. Global taxonomy setting.

@@ -932,3 +932,20 @@
   - Panel markup: P1399 = 0 toggle / 1 card mở; P1489 = 2 toggle / 0 card mở; 0 `<small class="description">`; 7 input label.
   - Chrome headless (panel render thật + handler JS thật): custom card luôn `table=table controls=flex`; global card đóng → `none`, tick → mở; type select/button → cột label `table-cell`, image/color `none`; image/color/multicolor đúng cột; "Inherit Default" trả đúng type kế thừa.
 - **Notes / follow-ups:** `bpaswc_label` là default site-wide cho **global** attribute; custom attribute không có term screen nên chỉ có label ở product. Nhãn này cũng đổi text trong Swatch Overview/cart? — cart bị bỏ qua có chủ đích (product trong filter là variation). Chưa verify trong admin đã đăng nhập; chưa commit, chưa production build.
+
+### 2026-11-13 — Uncheck "Override swatch settings" giờ thực sự tắt dữ liệu per-product
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** User bỏ tick "Override swatch settings for this attribute" (không xoá dữ liệu trong bảng) nhưng front end vẫn dùng dữ liệu đó. Yêu cầu: **uncheck = không dùng data**, bất kể meta còn lưu gì.
+- **Nguyên nhân:** `override_terms` trước đây chỉ là UI state (`docs/TASK_LOG.md` 2026-11-11 ghi rõ "thuần UI"); `SwatchDataProvider` đọc thẳng `attributes.<attr>` nên type/shape/size/loop + per-term image/color/colors/label vẫn được áp dụng dù toggle tắt.
+- **Changed:**
+  - `src/Swatches/SwatchDataProvider.php` — thêm `get_attribute_config()` (trả config **chỉ khi** toggle bật) + `is_override_enabled()`; `resolve_type()`, `resolve_shape()`, `resolve_size()`, `is_loop_visible()`, `find_term_overrides()` (⇒ per-option image/color/colors/label và `get_option_label()`) đều đi qua gate này.
+  - Quy tắc legacy (config lưu trước khi có toggle, không có key): **custom attribute** vẫn dùng (panel là nơi cấu hình duy nhất, card luôn mở); **global attribute** coi như unchecked (UI render unchecked ⇒ FE phải khớp).
+  - `docs/DECISIONS.md` D-023 — bỏ câu "UI state only", ghi rõ flag có tác dụng, vị trí gate, quy tắc legacy và việc phải **Save Swatches** mới có hiệu lực.
+  - `docs/ARCHITECTURE.md`, `src/Settings/DocumentsTab.php` — mô tả gate + "un-tick giữ dữ liệu nhưng ngừng dùng".
+- **Verification (DB/HTML thật, đã restore meta + option):**
+  - Provider, product 1489 (`pa_size` global, attribute type = button, `bpaswc_attr_loop_2=no`), cùng một config (type=image, shape=round, size=50, loop=no, term 40 label=M color=#ff0000):
+    - `override_terms=0` → `type=button`, `shape=rounded`, `size=0`, label/color rỗng, `loop_group=present` (loop của attribute, không phải `no`), `get_option_label()` rỗng.
+    - `override_terms=1` → `type=image`, `shape=round`, `size=50`, `label=M`, `color=#ff0000`, `loop_group=absent`, `get_option_label()=M`.
+  - Custom attribute 1399 (`edition`): config legacy (không key) → vẫn áp dụng (`type=image`); nếu set `override_terms=0` → bị bỏ (`type=select`, fallback global).
+  - Trang sản phẩm 1489 thật (curl): flag `0` → label `ZZZPRODUCTLABEL` xuất hiện **0** lần, tên gốc `40` còn; flag `1` → label xuất hiện **4** lần. Meta đã restore nguyên vẹn.
+- **Notes / follow-ups:** Toggle chỉ được lưu khi bấm **Save Swatches** (hoặc Update product) — bỏ tick mà không save thì FE không đổi. Dữ liệu trong bảng **không bị xoá** khi uncheck, nên tick lại là dùng lại ngay. Swatch Overview vẫn liệt kê config đã lưu (kể cả khi override tắt) vì đây là màn hình "dữ liệu đang có", không phải "dữ liệu đang dùng".

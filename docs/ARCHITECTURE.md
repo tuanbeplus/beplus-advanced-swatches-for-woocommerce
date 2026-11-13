@@ -127,7 +127,7 @@ The panel markup is built by `ProductEditor::get_panel_html()`, which is shared 
 
 The per-option table shows only the column used by the **resolved** type (`data-bpaswc-effective`): image → Swatch Image, color → Swatch Color, multicolor → Swatch Colors, button **and** select → **Swatch Label** (D-022). The inputs stay in the DOM when hidden, so switching the type back never drops previously saved per-option data. `data-bpaswc-inherited` holds the taxonomy/global type so choosing **Inherit Default** after a manual override restores it.
 
-**Global vs. custom attributes.** The "Override swatch settings for this attribute" checkbox is rendered only for taxonomy attributes, whose primary setup lives on the attribute and term screens; the card stays collapsed until it is ticked (D-023). A custom product attribute has no taxonomy screens, so its card is always open and a hidden `override_terms=1` is submitted.
+**Global vs. custom attributes.** The "Override swatch settings for this attribute" checkbox is rendered only for taxonomy attributes, whose primary setup lives on the attribute and term screens; the card stays collapsed until it is ticked (D-023). A custom product attribute has no taxonomy screens, so its card is always open and a hidden `override_terms=1` is submitted. The flag is functional: `SwatchDataProvider::get_attribute_config()` only returns the saved config while it is on, so an unchecked attribute behaves like an unconfigured one (the data stays in the meta, unused) — every reader (type, shape, size, loop, per-option data, labels) goes through that gate.
 
 ## Settings export / import (Tools tab)
 

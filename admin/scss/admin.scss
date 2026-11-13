@@ -41,11 +41,12 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		box-shadow: 0 4px 12px rgb(127 84 179 / 25%);
 	}
 
-	&__title {
+	h1.bpaswc-settings__title {
 		margin: 0;
+		padding: 0;
 		color: #fff;
-		font-size: 22px;
-		font-weight: 700;
+		font-size: 24px;
+		font-weight: 500;
 		line-height: 1.2;
 	}
 
@@ -138,12 +139,12 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 
 	&__card-title {
 		margin: 0;
-		font-size: 15px;
+		font-size: 18px;
 		font-weight: 700;
 	}
 
 	&__card-desc {
-		margin: 4px 0 0;
+		margin: 8px 0 0;
 		color: $bpaswc-admin-muted;
 		font-size: 12.5px;
 	}
@@ -514,14 +515,14 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 	}
 
 	.bpaswc-product-attrs {
-		margin-top: 18px;
+		margin-top: 12px;
 
 		&__header {
-			margin-bottom: 12px;
+			margin-bottom: 15px;
 
 			h3 {
 				margin: 0 0 4px;
-				font-size: 15px;
+				font-size: 16px;
 			}
 
 			.description {
@@ -653,7 +654,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		background: $bpaswc-admin-bg;
 
 		strong {
-			font-size: 15px;
+			font-size: 14px;
 			font-weight: 700;
 		}
 
@@ -1089,7 +1090,7 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 .bpaswc-docs {
 	display: grid;
 	grid-template-columns: 256px 1fr;
-	gap: 32px;
+	gap: 24px;
 	align-items: start;
 	margin-top: 8px;
 

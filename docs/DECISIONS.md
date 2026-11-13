@@ -294,13 +294,26 @@ site-wide screen, so the product panel is its only editor.
   taxonomy attributes (`$attr_obj->is_taxonomy() === true`). Until it is ticked, the
   card body (controls + per-option table) stays collapsed.
 - Custom attributes render a hidden `override_terms=1`, get the
-  `bpaswc-override-on` class server-side, and are always open. `persist_swatch_config()`
-  keeps storing `override_terms` (`1`/`0`) — it is UI state only.
+  `bpaswc-override-on` class server-side, and are always open.
+- **The flag is functional, not cosmetic:** `SwatchDataProvider::get_attribute_config()`
+  returns an attribute's saved config **only** when the flag is on, and every reader
+  (`resolve_type()`, `resolve_shape()`, `resolve_size()`, `is_loop_visible()`,
+  `find_term_overrides()` → per-option image/color/colors/label) goes through it. An
+  unchecked (or flag-less, for a global attribute) config is therefore ignored on the
+  front end and on the block/shortcode — the taxonomy type, term data and global
+  defaults win — while the saved values stay in the meta untouched.
+- The flag is persisted on **Save Swatches** (or a product Update) like every other
+  field; unchecking in the browser alone changes nothing until saved.
+- **Legacy configs (no `override_terms` key)** — saved before the toggle existed: a
+  *custom* attribute keeps working (its card is always open, and the product panel is
+  its only editor); a *global* attribute behaves as unchecked, because the panel
+  renders it that way and the UI must not disagree with the front end.
 - `data-bpaswc-inherited` carries the taxonomy/global type so choosing **Inherit
   Default** after a manual override restores it (the JS previously kept the last
   selection).
 
 **Consequence:** Do not add the toggle to custom attributes, and do not gate their
 per-product data on it — asking a custom attribute to "override" itself is meaningless.
-If a new per-attribute setting is added, decide explicitly which level owns it (D-022
-shows the expected hierarchy for per-option values).
+Unchecking must never delete data: the meta keeps the values so re-checking restores
+them. Any new per-attribute setting must be read through `get_attribute_config()` so it
+is disabled consistently.

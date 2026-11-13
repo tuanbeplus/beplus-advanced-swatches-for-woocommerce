@@ -122,7 +122,7 @@ class ProductEditor extends AbstractModule {
 			<?php else : ?>
 				<div class="bpaswc-product-attrs">
 					<div class="bpaswc-product-attrs__header">
-						<h3><?php echo esc_html__( 'Product Attribute & Swatch Configuration', 'beplus-advanced-swatches-for-woocommerce' ); ?></h3>
+						<h3><?php echo esc_html__( 'Product-specific Attribute & Swatch Configuration', 'beplus-advanced-swatches-for-woocommerce' ); ?></h3>
 						<p class="description">
 							<?php echo esc_html__( 'Choose the swatch type for each variation attribute below. Image swatches automatically use each variation’s image when no custom swatch image is set.', 'beplus-advanced-swatches-for-woocommerce' ); ?>
 						</p>
