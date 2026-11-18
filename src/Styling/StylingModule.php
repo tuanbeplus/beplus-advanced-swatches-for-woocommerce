@@ -128,6 +128,19 @@ class StylingModule extends AbstractModule {
 
 		$css = sprintf( ':root{%s}', $declarations );
 
+		// Product-loop size lives in its own scope: a per-attribute or
+		// per-product size (inline `--bpaswc-swatch-*` on the group) stays
+		// scoped to the product page and never distorts catalogue cards.
+		$loop_width  = absint( $settings['loop_swatch_width'] ?? $defaults['loop_swatch_width'] );
+		$loop_height = absint( $settings['loop_swatch_height'] ?? $defaults['loop_swatch_height'] );
+		$loop_width  = $loop_width >= 1 ? $loop_width : absint( $defaults['loop_swatch_width'] );
+		$loop_height = $loop_height >= 1 ? $loop_height : absint( $defaults['loop_swatch_height'] );
+		$css        .= sprintf(
+			'.bpaswc-loop-swatches{--bpaswc-loop-swatch-width:%1$dpx;--bpaswc-loop-swatch-height:%2$dpx;}',
+			$loop_width,
+			$loop_height
+		);
+
 		// Selected indicators (border, checkmark, ring) live in the stylesheet
 		// and read the custom properties above, so they follow each swatch's
 		// border-radius instead of painting a hard rectangle over the image.

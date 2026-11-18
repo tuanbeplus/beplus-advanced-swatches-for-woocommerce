@@ -24,9 +24,11 @@
 		gap: 6px;
 	}
 
+	// Dimensions come from the Product Loop settings (Loop tab), scoped to this
+	// wrapper. Per-attribute / per-product sizes deliberately do not apply here.
 	.bpaswc-swatch-item {
-		width: 32px;
-		height: 32px;
+		width: var(--bpaswc-loop-swatch-width, 32px);
+		height: var(--bpaswc-loop-swatch-height, 32px);
 		cursor: pointer;
 
 		// Lighter elevation in the denser card layout.
@@ -40,8 +42,8 @@
 	.bpaswc-swatch-item--button {
 		width: auto;
 		height: auto;
-		min-width: 32px;
-		min-height: 32px;
+		min-width: var(--bpaswc-loop-swatch-width, 32px);
+		min-height: var(--bpaswc-loop-swatch-height, 32px);
 		padding: 2px 8px;
 	}
 
@@ -50,8 +52,8 @@
 	}
 
 	.bpaswc-swatch-more {
-		min-width: 32px;
-		height: 32px;
+		min-width: var(--bpaswc-loop-swatch-width, 32px);
+		height: var(--bpaswc-loop-swatch-height, 32px);
 		font-size: calc(#{$bpaswc-font-more} * 0.9);
 	}
 

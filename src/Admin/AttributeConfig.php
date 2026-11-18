@@ -20,6 +20,8 @@ class AttributeConfig extends AbstractModule {
 
 	public const OPT_ATTR_TYPE_PREFIX   = 'bpaswc_attr_type_';
 	public const OPT_ATTR_SHAPE_PREFIX  = 'bpaswc_attr_shape_';
+	public const OPT_ATTR_SIZE_WIDTH_PREFIX  = 'bpaswc_attr_size_width_';
+	public const OPT_ATTR_SIZE_HEIGHT_PREFIX = 'bpaswc_attr_size_height_';
 	public const OPT_ATTR_LOOP_PREFIX   = 'bpaswc_attr_loop_';
 	public const OPT_ATTR_LAYOUT_PREFIX = 'bpaswc_attr_layout_';
 
@@ -57,7 +59,7 @@ class AttributeConfig extends AbstractModule {
 			<p class="description"><?php echo esc_html__( 'Select the visual representation type for this product attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
 
-		<div class="form-field bpaswc-attr-field">
+		<div class="form-field bpaswc-attr-field bpaswc-attr-layout-field" style="display:none;">
 			<label for="bpaswc-swatch-layout"><?php echo esc_html__( 'Multi-Color Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			<select name="bpaswc_swatch_layout" id="bpaswc-swatch-layout">
 				<?php foreach ( ColorPattern::layouts() as $layout_slug => $layout_label ) : ?>
@@ -76,6 +78,17 @@ class AttributeConfig extends AbstractModule {
 				<option value="rounded"><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 			</select>
 			<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+
+		<div class="form-field bpaswc-attr-field">
+			<label><?php echo esc_html__( 'Swatch Size (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<div class="bpaswc-dimension-group">
+				<input style="width: 100px;" type="number" name="bpaswc_swatch_size_width" id="bpaswc-swatch-size-width" value="" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+				<span aria-hidden="true"> × </span>
+				<input style="width: 100px;" type="number" name="bpaswc_swatch_size_height" id="bpaswc-swatch-size-height" value="" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+				<span><?php echo esc_html__( 'px', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
+			</div>
+			<p class="description"><?php echo esc_html__( 'Width and height for this attribute on product pages. Leave a field empty to inherit that dimension from the global size. Values above 0 are accepted without an upper limit. The product loop has its own size (Settings → Product Loop).', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
 
 		<div class="form-field bpaswc-attr-field">
@@ -99,8 +112,10 @@ class AttributeConfig extends AbstractModule {
 			return;
 		}
 
-		$current_type  = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
-		$current_shape = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+		$current_type   = get_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id, 'default' );
+		$current_shape  = get_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id, 'default' );
+		$current_width  = absint( get_option( self::OPT_ATTR_SIZE_WIDTH_PREFIX . $attr_id, 0 ) );
+		$current_height = absint( get_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id, 0 ) );
 		$current_layout = (string) get_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, ColorPattern::DEFAULT_LAYOUT );
 		$loop_visible  = 'no' !== get_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, 'yes' );
 
@@ -139,6 +154,21 @@ class AttributeConfig extends AbstractModule {
 		</tr>
 
 		<tr class="form-field bpaswc-attr-field">
+			<th scope="row">
+				<label><?php echo esc_html__( 'Swatch Size (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<div class="bpaswc-dimension-group">
+					<input style="width: 188px;" type="number" name="bpaswc_swatch_size_width" id="bpaswc-swatch-size-width" value="<?php echo esc_attr( $current_width > 0 ? (string) $current_width : '' ); ?>" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+					<span aria-hidden="true"> × </span>
+					<input style="width: 188px;" type="number" name="bpaswc_swatch_size_height" id="bpaswc-swatch-size-height" value="<?php echo esc_attr( $current_height > 0 ? (string) $current_height : '' ); ?>" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+					<span><?php echo esc_html__( 'px', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
+				</div>
+				<p class="description"><?php echo esc_html__( 'Width and height for this attribute on product pages. Leave a field empty to inherit that dimension from the global size. Values above 0 are accepted without an upper limit. The product loop has its own size (Settings → Product Loop).', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+
+		<tr class="form-field bpaswc-attr-field bpaswc-attr-layout-field" style="<?php echo 'multicolor' === $current_type ? '' : 'display:none;'; ?>">
 			<th scope="row">
 				<label for="bpaswc-swatch-layout"><?php echo esc_html__( 'Multi-Color Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			</th>
@@ -200,6 +230,22 @@ class AttributeConfig extends AbstractModule {
 			update_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, $layout );
 		}
 
+		// Swatch size override (0/empty = inherit that dimension from the global size).
+		$size_width  = isset( $_POST['bpaswc_swatch_size_width'] ) ? absint( wp_unslash( $_POST['bpaswc_swatch_size_width'] ) ) : 0;
+		$size_height = isset( $_POST['bpaswc_swatch_size_height'] ) ? absint( wp_unslash( $_POST['bpaswc_swatch_size_height'] ) ) : 0;
+
+		if ( $size_width >= 1 ) {
+			update_option( self::OPT_ATTR_SIZE_WIDTH_PREFIX . $attr_id, $size_width );
+		} else {
+			delete_option( self::OPT_ATTR_SIZE_WIDTH_PREFIX . $attr_id );
+		}
+
+		if ( $size_height >= 1 ) {
+			update_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id, $size_height );
+		} else {
+			delete_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id );
+		}
+
 		// Loop visibility: checked = "yes", unchecked = "no" (default "yes").
 		$loop_visible = isset( $_POST['bpaswc_attr_loop'] ) ? 'yes' : 'no';
 		update_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, $loop_visible );
@@ -216,6 +262,8 @@ class AttributeConfig extends AbstractModule {
 	public function delete_attribute_options( int $attr_id, string $name, string $taxonomy ): void {
 		delete_option( self::OPT_ATTR_TYPE_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_SHAPE_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_SIZE_WIDTH_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id );
 	}
@@ -292,6 +340,35 @@ class AttributeConfig extends AbstractModule {
 
 		// Fallback to global setting.
 		return beplus_advanced_swatches_for_woocommerce_get_swatch_shape();
+	}
+
+	/**
+	 * Get the swatch size override for a taxonomy.
+	 *
+	 * Each dimension is independent: 0 means "inherit the global size".
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color').
+	 * @return array{width:int, height:int}
+	 */
+	public static function get_swatch_size_for_taxonomy( string $taxonomy ): array {
+		$size = array(
+			'width'  => 0,
+			'height' => 0,
+		);
+
+		$clean_name = str_replace( 'pa_', '', $taxonomy );
+		$attr_id    = ( '' !== $clean_name && function_exists( 'wc_attribute_taxonomy_id_by_name' ) )
+			? (int) wc_attribute_taxonomy_id_by_name( $clean_name )
+			: 0;
+
+		if ( $attr_id <= 0 ) {
+			return $size;
+		}
+
+		$size['width']  = absint( get_option( self::OPT_ATTR_SIZE_WIDTH_PREFIX . $attr_id, 0 ) );
+		$size['height'] = absint( get_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id, 0 ) );
+
+		return $size;
 	}
 
 	/**

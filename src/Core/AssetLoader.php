@@ -237,8 +237,11 @@ class AssetLoader extends AbstractModule {
 		$is_overview_page = 'woocommerce_page_' . SwatchOverview::PAGE_SLUG === $hook_suffix;
 		$is_term_page     = in_array( $hook_suffix, array( 'edit-tags.php', 'term.php' ), true ) && 0 === strpos( $taxonomy, 'pa_' );
 		$is_product_page  = in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) && $screen && 'product' === $screen->post_type;
+		// Products → Attributes (add/edit). Needs the script for the
+		// "Multi-Color Layout only when type = multicolor" toggle.
+		$is_attribute_page = 'product_page_product_attributes' === $hook_suffix;
 
-		$should_load = $is_settings_page || $is_overview_page || $is_term_page || $is_product_page;
+		$should_load = $is_settings_page || $is_overview_page || $is_term_page || $is_product_page || $is_attribute_page;
 
 		/**
 		 * Filter whether the admin assets should load on the current screen.

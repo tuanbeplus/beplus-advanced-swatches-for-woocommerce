@@ -960,6 +960,24 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Products → Attributes screen: keep the "Multi-Color Layout" row visible
+	 * only while the selected swatch type is Multi-Color.
+	 */
+	function initAttributeConfig() {
+		const $type = $( 'select[name="bpaswc_swatch_type"]' );
+		if ( ! $type.length ) {
+			return;
+		}
+
+		const sync = function () {
+			$( '.bpaswc-attr-layout-field' ).toggle( 'multicolor' === $type.val() );
+		};
+
+		$type.on( 'change', sync );
+		sync();
+	}
+
+	/**
 	 * Product editor swatch tab handlers.
 	 */
 	function initProductEditor() {
@@ -1165,6 +1183,9 @@ const $ = require( 'jquery' );
 
 		// Initialize term meta handlers.
 		initTermMeta();
+
+		// Attribute screen: type → multi-color layout visibility.
+		initAttributeConfig();
 
 		// Initialize product editor handlers.
 		initProductEditor();

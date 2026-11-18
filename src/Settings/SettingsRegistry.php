@@ -104,6 +104,8 @@ class SettingsRegistry extends AbstractModule {
 			'enable_loop'           => false,
 			'loop_position'         => 'after_title',
 			'loop_swatch_limit'     => 0,
+			'loop_swatch_width'     => 32,
+			'loop_swatch_height'    => 32,
 			'loop_more_text'        => '+{count} more',
 			'loop_image_swap'       => false,
 			'loop_lazy_load'        => false,
@@ -189,11 +191,12 @@ class SettingsRegistry extends AbstractModule {
 			? $layout
 			: $defaults['multicolor_layout'];
 
-		// Swatch width & height (px).
-		$width  = absint( $input['swatch_width'] ?? $defaults['swatch_width'] );
-		$height = absint( $input['swatch_height'] ?? $defaults['swatch_height'] );
-		$output['swatch_width']  = min( 120, max( 12, $width ) );
-		$output['swatch_height'] = min( 120, max( 12, $height ) );
+		// Swatch width & height (px). Any positive value is accepted; empty or
+		// invalid input falls back to the default (there is no upper limit).
+		$width  = absint( $input['swatch_width'] ?? 0 );
+		$height = absint( $input['swatch_height'] ?? 0 );
+		$output['swatch_width']  = $width >= 1 ? $width : absint( $defaults['swatch_width'] );
+		$output['swatch_height'] = $height >= 1 ? $height : absint( $defaults['swatch_height'] );
 
 		// Swatch shape.
 		$valid_shapes = array( 'round', 'square', 'rounded' );
@@ -231,6 +234,13 @@ class SettingsRegistry extends AbstractModule {
 		// Single product.
 		$output['enable_single']    = ! empty( $input['enable_single'] );
 		$output['single_separator'] = ! empty( $input['single_separator'] );
+
+		// Swatch size for the product loop (px). Any positive value is accepted;
+		// empty or invalid input falls back to the default.
+		$loop_width  = absint( $input['loop_swatch_width'] ?? 0 );
+		$loop_height = absint( $input['loop_swatch_height'] ?? 0 );
+		$output['loop_swatch_width']  = $loop_width >= 1 ? $loop_width : absint( $defaults['loop_swatch_width'] );
+		$output['loop_swatch_height'] = $loop_height >= 1 ? $loop_height : absint( $defaults['loop_swatch_height'] );
 
 		// Product loop.
 		$output['enable_loop'] = ! empty( $input['enable_loop'] );

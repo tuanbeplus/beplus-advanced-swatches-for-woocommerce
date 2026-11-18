@@ -137,7 +137,17 @@ class ProductEditor extends AbstractModule {
 						$saved_attr    = $saved_attrs[ $attr_name ] ?? $saved_attrs[ $attr_key ] ?? array();
 						$current_type     = $saved_attr['type'] ?? 'default';
 						$current_shape    = $saved_attr['shape'] ?? 'default';
-						$current_size     = absint( $saved_attr['size'] ?? 0 );
+						$current_width    = absint( $saved_attr['size_width'] ?? $saved_attr['size'] ?? 0 );
+						$current_height   = absint( $saved_attr['size_height'] ?? $saved_attr['size'] ?? 0 );
+
+						// Size falls back to the attribute setting, then the global
+						// size — show each inherited dimension as the input hint.
+						$inherited_size   = $attr_obj->is_taxonomy()
+							? AttributeConfig::get_swatch_size_for_taxonomy( $attr_name )
+							: array(
+								'width'  => 0,
+								'height' => 0,
+							);
 
 						// The "Override swatch settings" toggle only applies to a
 						// global (taxonomy) attribute: its primary setup lives on the
@@ -245,8 +255,10 @@ class ProductEditor extends AbstractModule {
 									</select>
 								</div>
 								<div class="bpaswc-attr-card__control">
-									<label for="bpaswc-attr-size-<?php echo esc_attr( $attr_key ); ?>"><?php echo esc_html__( 'Swatch Size', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
-									<input type="number" id="bpaswc-attr-size-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][size]" value="<?php echo esc_attr( $current_size ? (string) $current_size : '' ); ?>" min="12" max="120" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+									<label><?php echo esc_html__( 'Swatch Size', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+									<input type="number" id="bpaswc-attr-size-w-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][size_width]" value="<?php echo esc_attr( $current_width ? (string) $current_width : '' ); ?>" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr( absint( $inherited_size['width'] ) > 0 ? (string) absint( $inherited_size['width'] ) : __( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ) ); ?>">
+									<span aria-hidden="true">×</span>
+									<input type="number" id="bpaswc-attr-size-h-<?php echo esc_attr( $attr_key ); ?>" name="bpaswc_product_attrs[<?php echo esc_attr( $attr_name ); ?>][size_height]" value="<?php echo esc_attr( $current_height ? (string) $current_height : '' ); ?>" min="1" step="1" class="small-text" placeholder="<?php echo esc_attr( absint( $inherited_size['height'] ) > 0 ? (string) absint( $inherited_size['height'] ) : __( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ) ); ?>">
 									<span class="bpaswc-unit">px</span>
 								</div>
 								<div class="bpaswc-attr-card__control bpaswc-attr-card__control--checkbox">
@@ -439,10 +451,15 @@ class ProductEditor extends AbstractModule {
 					? sanitize_text_field( $raw_shape )
 					: 'default';
 
-				// Optional per-attribute pixel size (0 = inherit global swatch size).
-				$attr_size = isset( $attr_payload['size'] ) ? absint( $attr_payload['size'] ) : 0;
-				if ( $attr_size < 12 || $attr_size > 120 ) {
-					$attr_size = 0;
+				// Optional per-attribute size in px, per dimension
+				// (0 = inherit that dimension from the attribute / global size).
+				$attr_size_width  = isset( $attr_payload['size_width'] ) ? absint( $attr_payload['size_width'] ) : 0;
+				$attr_size_height = isset( $attr_payload['size_height'] ) ? absint( $attr_payload['size_height'] ) : 0;
+				if ( $attr_size_width < 1 ) {
+					$attr_size_width = 0;
+				}
+				if ( $attr_size_height < 1 ) {
+					$attr_size_height = 0;
 				}
 
 				// Per-product loop visibility for this attribute (checked = yes).
@@ -481,7 +498,8 @@ class ProductEditor extends AbstractModule {
 				$attributes_data[ $attr_clean ] = array(
 					'type'           => $attr_type,
 					'shape'          => $attr_shape,
-					'size'           => $attr_size,
+					'size_width'     => $attr_size_width,
+					'size_height'    => $attr_size_height,
 					'loop'           => $attr_loop,
 					'override_terms' => $attr_override_terms,
 					'terms'          => $terms_data,

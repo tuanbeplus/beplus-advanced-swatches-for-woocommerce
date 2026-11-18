@@ -431,7 +431,7 @@ class DocumentsTab {
 				<tbody>
 					<tr><td><strong>Default Swatch Type</strong></td><td>The fallback type used when an attribute has no explicit type set.</td></tr>
 					<tr><td><strong>Multi-Color Layout</strong></td><td>Default split direction for Multi-Color swatches: Vertical, Horizontal, or Diagonal.</td></tr>
-					<tr><td><strong>Swatch Dimensions</strong></td><td>Width × height in pixels (12–120 px). Applies globally; per-attribute overrides can narrow this further.</td></tr>
+					<tr><td><strong>Swatch Size</strong></td><td>Width × height in pixels for the single product page. Any value above 0 is accepted; an attribute or a product can override each dimension.</td></tr>
 					<tr><td><strong>Swatch Shape</strong></td><td>Round, Square, or Rounded Corner. Per-attribute overrides are available.</td></tr>
 					<tr><td><strong>Border Radius</strong></td><td>Corner radius when shape is <em>Rounded Corner</em> (0–60 px).</td></tr>
 					<tr><td><strong>Enable Tooltip</strong></td><td>Show the term name (and availability reason) on hover/focus.</td></tr>
@@ -470,6 +470,7 @@ class DocumentsTab {
 				<tbody>
 					<tr><td><strong>Enable on Product Loop</strong></td><td>Master switch for shop/archive/category pages. Off by default.</td></tr>
 					<tr><td><strong>Position in Product Card</strong></td><td>Before title, after title, after price, after rating, or after add-to-cart.</td></tr>
+					<tr><td><strong>Swatch Size (Width × Height)</strong></td><td>Size of each swatch inside product cards (default 32 × 32, any value above 0). Independent from the single-product size: per-attribute and per-product sizes apply to the product page only. A non-square size turns round swatches into ovals; buttons keep their content width and use the width as a minimum.</td></tr>
 					<tr><td><strong>Max Swatches in Loop</strong></td><td>Cap the number of swatches shown per attribute (0 = unlimited).</td></tr>
 					<tr><td><strong>More Swatches Indicator</strong></td><td>Text appended when swatches are capped, e.g. <code>+{count} more</code>.</td></tr>
 					<tr><td><strong>Swap Image on Click</strong></td><td>Replace the product card thumbnail with the matching variation image when a swatch is clicked.</td></tr>
@@ -536,8 +537,9 @@ class DocumentsTab {
 				<thead><tr><th>Field</th><th>Effect</th></tr></thead>
 				<tbody>
 					<tr><td><strong>Swatch Type</strong></td><td>Overrides the global default type for this attribute on all products.</td></tr>
-					<tr><td><strong>Multi-Color Layout</strong></td><td>Overrides the global multi-color layout for this attribute.</td></tr>
+					<tr><td><strong>Multi-Color Layout</strong></td><td>Overrides the global multi-color layout for this attribute. Only shown while the swatch type is <em>Multi-Color Swatch</em>.</td></tr>
 					<tr><td><strong>Swatch Shape Override</strong></td><td>Overrides the global shape for this attribute.</td></tr>
+					<tr><td><strong>Swatch Size (Width × Height)</strong></td><td>Overrides the global swatch size on product pages, per dimension (empty = inherit that dimension). The product loop uses its own size from Settings → Product Loop, and a per-product override still wins.</td></tr>
 					<tr><td><strong>Show in Product Loop</strong></td><td>Whether this attribute's swatches appear in loop/archive views.</td></tr>
 				</tbody>
 			</table>
@@ -568,7 +570,7 @@ class DocumentsTab {
 			<ul>
 				<li><strong>Type</strong> — swatch type (overrides attribute &amp; global).</li>
 				<li><strong>Shape</strong> — shape override.</li>
-				<li><strong>Size (px)</strong> — custom swatch size for just this attribute.</li>
+				<li><strong>Size (width × height)</strong> — custom swatch size for just this attribute (each field can be left empty to inherit).</li>
 				<li><strong>Show in Loop</strong> — per-product loop visibility.</li>
 				<li><strong>Per-term data</strong> — the column matching the resolved type: <em>Swatch Image</em>, <em>Swatch Color</em>, <em>Swatch Colors</em>, or <em>Swatch Label</em> (Button / Select). These override the term-level values for this product only.</li>
 			</ul>

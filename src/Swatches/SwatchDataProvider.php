@@ -324,7 +324,7 @@ class SwatchDataProvider extends AbstractModule {
 		$taxonomy = $data['taxonomy'];
 		$type     = $this->resolve_type( $attribute_name, $taxonomy, $settings, $product_config );
 		$shape    = $this->resolve_shape( $attribute_name, $taxonomy, $product_config );
-		$size     = $this->resolve_size( $attribute_name, $product_config );
+		$size     = $this->resolve_size( $attribute_name, $taxonomy, $product_config );
 		$layout   = $this->resolve_multicolor_layout( $taxonomy );
 		$label    = wc_attribute_label( $attribute_name );
 
@@ -347,7 +347,8 @@ class SwatchDataProvider extends AbstractModule {
 			'label'         => $label,
 			'type'          => $type,
 			'shape'         => $shape,
-			'size'          => $size,
+			'size_width'    => absint( $size['width'] ),
+			'size_height'   => absint( $size['height'] ),
 			'terms'         => $terms,
 		);
 
@@ -783,18 +784,42 @@ class SwatchDataProvider extends AbstractModule {
 	}
 
 	/**
-	 * Resolve the swatch size (px) for an attribute, honouring per-attribute overrides.
+	 * Resolve the swatch size (width × height, px) for an attribute.
 	 *
-	 * Returns 0 when the attribute inherits the global swatch size.
+	 * Each dimension is resolved independently: per-product override (only
+	 * while the override toggle is on) → per-attribute (taxonomy) setting →
+	 * 0, which means "inherit the global size". The product loop has its own
+	 * size (Settings → Product Loop) and ignores this value on purpose.
 	 *
 	 * @param string               $attribute_name Attribute name.
+	 * @param string               $taxonomy       Taxonomy name (or empty for custom attributes).
 	 * @param array<string, mixed> $product_config Per-product config.
-	 * @return int Pixel size, or 0 to inherit global.
+	 * @return array{width:int, height:int} Pixel sizes (0 = inherit global).
 	 */
-	private function resolve_size( string $attribute_name, array $product_config ): int {
-		$size = $this->get_attribute_config( $product_config, $attribute_name )['size'] ?? 0;
+	private function resolve_size( string $attribute_name, string $taxonomy, array $product_config ): array {
+		$bucket = $this->get_attribute_config( $product_config, $attribute_name );
 
-		return absint( $size );
+		$product_width  = absint( $bucket['size_width'] ?? 0 );
+		$product_height = absint( $bucket['size_height'] ?? 0 );
+
+		// Legacy configs stored one value for both dimensions.
+		if ( 0 === $product_width && 0 === $product_height && ! empty( $bucket['size'] ) ) {
+			$product_width  = absint( $bucket['size'] );
+			$product_height = $product_width;
+		}
+
+		$attr_size = array(
+			'width'  => 0,
+			'height' => 0,
+		);
+		if ( '' !== $taxonomy ) {
+			$attr_size = AttributeConfig::get_swatch_size_for_taxonomy( $taxonomy );
+		}
+
+		return array(
+			'width'  => $product_width > 0 ? $product_width : absint( $attr_size['width'] ),
+			'height' => $product_height > 0 ? $product_height : absint( $attr_size['height'] ),
+		);
 	}
 
 	/**

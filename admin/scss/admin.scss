@@ -1790,3 +1790,21 @@ $bpaswc-admin-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 		}
 	}
 }
+
+/**
+ * Products → Attributes (add / edit attribute).
+ *
+ * WordPress core forces `font-weight: 400` on `.form-table th` and
+ * `.form-wrap label` (wp-admin/css/forms.css), which makes the swatch fields
+ * look lighter than every other admin label. `product_page_product_attributes`
+ * is the admin body class WordPress derives from the page hook, so the rule
+ * stays scoped to this screen and never touches product/term/settings forms.
+ */
+body.product_page_product_attributes {
+	.form-table th,
+	.form-table th label,
+	.form-wrap label,
+	.form-field > label {
+		font-weight: 600;
+	}
+}

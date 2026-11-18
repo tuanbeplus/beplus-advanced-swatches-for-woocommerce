@@ -6,7 +6,7 @@
 **Why this file is short:** `AGENTS.md` is injected into every AI request, so it
 holds only the rules, environment gotchas and current state. The full
 append-only task history lives in **[`docs/TASK_LOG.md`](docs/TASK_LOG.md)**
-(67 entries, ~144 KB) and is read only when you need the background of a
+(70 entries, ~154 KB) and is read only when you need the background of a
 specific change.
 
 ---
@@ -114,6 +114,21 @@ and say so in one line here instead of repeating the reasoning.
 
 Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LOG.md).
 
+- **2026-11-17 — Attributes screen labels at 600.** `admin.scss` targets
+  `body.product_page_product_attributes` (body class WP derives from the hook) so
+  `.form-table th` / `.form-wrap label` stop at WP's 400; no core overrides.
+- **2026-11-17 — Size is W × H everywhere, no px limit.** Attribute/product size now stores
+  `size_width` + `size_height` (`bpaswc_attr_size_width/height_<id>`, legacy `size` still
+  read); global + loop accept any value ≥ 1; the label is **Swatch Size**; the attribute
+  screen loads the admin script so **Multi-Color Layout only shows for the multicolor type**.
+- **2026-11-16 — Swatch size per attribute + loop size (W × H).** Attribute screen gets a
+  two-input **Swatch Size** (order per dimension: product → attribute → global) and the loop
+  gets `loop_swatch_width/height` (Settings → Product Loop, default 32 × 32) emitted as
+  `--bpaswc-loop-swatch-*`. Attribute/product sizes apply to the product page only.
+- **2026-11-13 — The override toggle now gates the data (not just the UI).** Unchecking it
+  makes `SwatchDataProvider::get_attribute_config()` return nothing, so type/shape/size/loop
+  and per-option image/color/colors/label are ignored (taxonomy + term data win); the stored
+  values are kept. Save Swatches is required for it to take effect.
 - **2026-11-12 — Product Swatches tab: per-type columns + Button/Select labels + toggle scope.**
   Each type shows only its own column; **Button / Label and Select Dropdown** get an editable
   **Swatch Label** (`terms.<slug>.label` product override → `bpaswc_label` term default → name,
@@ -121,10 +136,6 @@ Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LO
   The "Override swatch settings" toggle now exists **only for global attributes**; custom
   attributes are always open (D-023). The option-name slug description was removed.
   "Inherit Default" restores the resolved type (`data-bpaswc-inherited`).
-- **2026-11-13 — The override toggle now gates the data (not just the UI).** Unchecking it
-  makes `SwatchDataProvider::get_attribute_config()` return nothing, so type/shape/size/loop
-  and per-option image/color/colors/label are ignored (taxonomy + term data win); the stored
-  values are kept. Save Swatches is required for it to take effect.
 - **2026-11-11 — Swatches-tab audit (64 assertions, real DB).** Render, persist
   (REST + Update), sanitisation, empty state and JS payload all verified. Fixed the
   image tip staying hidden after an AJAX panel refresh (`$has_image_type` server-side).
@@ -184,9 +195,6 @@ Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LO
   as JSON from a new Tools tab; import replaces the option through
   `sanitize_settings()` via `POST /settings/import`. Attribute, term and product
   swatch data are excluded on purpose.
-- **2026-11-06 — Task log moved to `docs/TASK_LOG.md`.** `AGENTS.md` was 106 KB
-  (~26k tokens) and is injected into every request; it is now ~14 KB and keeps
-  only a rolling summary. New entries go to `docs/TASK_LOG.md`.
 - **2026-11-06 — Unavailable swatches stay inspectable (D-019).** Dimmed /
   out-of-stock swatches keep `pointer-events`, show a tooltip with the reason
   (`– Out of stock` from the server, `– Unavailable with this selection` from the

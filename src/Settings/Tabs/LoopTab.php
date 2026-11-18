@@ -31,6 +31,8 @@ class LoopTab {
 		$enable_loop   = ! empty( $settings['enable_loop'] );
 		$loop_pos      = $settings['loop_position'] ?? 'after_title';
 		$loop_limit    = absint( $settings['loop_swatch_limit'] ?? 0 );
+		$loop_width    = absint( $settings['loop_swatch_width'] ?? 32 );
+		$loop_height   = absint( $settings['loop_swatch_height'] ?? 32 );
 		$more_text     = $settings['loop_more_text'] ?? '+{count} more';
 		$image_swap    = ! empty( $settings['loop_image_swap'] );
 		$lazy_load     = ! empty( $settings['loop_lazy_load'] );
@@ -66,6 +68,18 @@ class LoopTab {
 								<option value="after_add_to_cart" <?php selected( 'after_add_to_cart', $loop_pos ); ?>><?php echo esc_html__( 'After Add to Cart Button', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 							</select>
 							<p class="description"><?php echo esc_html__( 'Choose where the swatches should be injected within each product card.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						</td>
+					</tr>
+					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">
+						<th scope="row">
+							<label for="bpaswc-loop-width"><?php echo esc_html__( 'Swatch Size (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+						</th>
+						<td>
+							<input type="number" id="bpaswc-loop-width" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[loop_swatch_width]" value="<?php echo esc_attr( (string) $loop_width ); ?>" min="1" step="1" class="small-text">
+							<span aria-hidden="true"> × </span>
+							<input type="number" id="bpaswc-loop-height" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[loop_swatch_height]" value="<?php echo esc_attr( (string) $loop_height ); ?>" min="1" step="1" class="small-text">
+							<span><?php echo esc_html__( 'px', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
+							<p class="description"><?php echo esc_html__( 'Size of each swatch on shop / archive cards. Independent from the single-product size; a non-square size turns round swatches into ovals, and buttons keep their content width using the width as a minimum.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">

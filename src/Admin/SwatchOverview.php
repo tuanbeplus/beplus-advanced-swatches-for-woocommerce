@@ -343,7 +343,8 @@ class SwatchOverview extends AbstractModule {
 					'attribute'     => $this->get_attribute_label( (string) $attr_key ),
 					'type'          => $this->resolve_type( (string) $attr_key, isset( $bucket['type'] ) ? (string) $bucket['type'] : 'default' ),
 					'shape'         => isset( $bucket['shape'] ) ? (string) $bucket['shape'] : 'default',
-					'size'          => isset( $bucket['size'] ) ? absint( $bucket['size'] ) : 0,
+					'size_width'    => absint( $bucket['size_width'] ?? ( $bucket['size'] ?? 0 ) ),
+					'size_height'   => absint( $bucket['size_height'] ?? ( $bucket['size'] ?? 0 ) ),
 					'loop'          => isset( $bucket['loop'] ) ? 'no' !== (string) $bucket['loop'] : null,
 					'terms'         => $terms,
 					'configured'    => $configured,
@@ -774,9 +775,18 @@ class SwatchOverview extends AbstractModule {
 			$parts[] = sprintf( __( 'Shape: %s', 'beplus-advanced-swatches-for-woocommerce' ), (string) $row['shape'] );
 		}
 
-		if ( (int) $row['size'] > 0 ) {
-			/* translators: %d: swatch size in pixels. */
-			$parts[] = sprintf( __( 'Size: %dpx', 'beplus-advanced-swatches-for-woocommerce' ), (int) $row['size'] );
+		$size_width  = (int) ( $row['size_width'] ?? 0 );
+		$size_height = (int) ( $row['size_height'] ?? 0 );
+
+		if ( $size_width > 0 && $size_height > 0 ) {
+			/* translators: 1: swatch width in pixels, 2: swatch height in pixels. */
+			$parts[] = sprintf( __( 'Size: %1$d × %2$d px', 'beplus-advanced-swatches-for-woocommerce' ), $size_width, $size_height );
+		} elseif ( $size_width > 0 ) {
+			/* translators: %d: swatch width in pixels. */
+			$parts[] = sprintf( __( 'Width: %dpx', 'beplus-advanced-swatches-for-woocommerce' ), $size_width );
+		} elseif ( $size_height > 0 ) {
+			/* translators: %d: swatch height in pixels. */
+			$parts[] = sprintf( __( 'Height: %dpx', 'beplus-advanced-swatches-for-woocommerce' ), $size_height );
 		}
 
 		if ( false === $row['loop'] ) {

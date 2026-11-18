@@ -74,20 +74,20 @@ class GeneralTab {
 					</tr>
 					<tr>
 						<th scope="row">
-							<label><?php echo wp_kses_post( __( 'Swatch Dimensions <br> (Width x Height)', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></label>
+							<label><?php echo wp_kses_post( __( 'Swatch Size <br> (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ) ); ?></label>
 						</th>
 						<td>
 							<div class="bpaswc-dimension-group">
 								<div class="bpaswc-input-with-unit">
-									<input type="number" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[swatch_width]" value="<?php echo esc_attr( (string) $width ); ?>" min="12" max="120" class="small-text">
+									<input type="number" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[swatch_width]" value="<?php echo esc_attr( (string) $width ); ?>" min="1" step="1" class="small-text">
 								</div>
 								<span class="bpaswc-dimension-x">×</span>
 								<div class="bpaswc-input-with-unit">
-									<input type="number" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[swatch_height]" value="<?php echo esc_attr( (string) $height ); ?>" min="12" max="120" class="small-text">
+									<input type="number" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[swatch_height]" value="<?php echo esc_attr( (string) $height ); ?>" min="1" step="1" class="small-text">
 									<span class="bpaswc-unit">px</span>
 								</div>
 							</div>
-							<p class="description"><?php echo esc_html__( 'Default swatch box size in pixels (minimum 12px, maximum 120px).', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+							<p class="description"><?php echo esc_html__( 'Default swatch box size in pixels. Any value above 0 is accepted; leave a field empty to keep the current value.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 					<tr>

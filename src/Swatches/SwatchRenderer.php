@@ -356,14 +356,30 @@ class SwatchRenderer extends AbstractModule {
 	/**
 	 * Build an inline size style for a group, or an empty string to inherit global.
 	 *
+	 * Each dimension is optional: only the resolved ones are emitted, so an
+	 * attribute that overrides just the width keeps the global height.
+	 *
 	 * @param array<string, mixed> $group Group data.
 	 * @return string
 	 */
 	private function build_size_style( array $group ): string {
-		$size = isset( $group['size'] ) ? absint( $group['size'] ) : 0;
-		if ( $size < 12 || $size > 120 ) {
-			return '';
+		$width  = isset( $group['size_width'] ) ? absint( $group['size_width'] ) : 0;
+		$height = isset( $group['size_height'] ) ? absint( $group['size_height'] ) : 0;
+
+		// Back-compat for a single-value `size` supplied by an external filter.
+		if ( 0 === $width && 0 === $height && ! empty( $group['size'] ) ) {
+			$width  = absint( $group['size'] );
+			$height = $width;
 		}
-		return '--bpaswc-swatch-width:' . $size . 'px;--bpaswc-swatch-height:' . $size . 'px;';
+
+		$style = '';
+		if ( $width > 0 ) {
+			$style .= '--bpaswc-swatch-width:' . $width . 'px;';
+		}
+		if ( $height > 0 ) {
+			$style .= '--bpaswc-swatch-height:' . $height . 'px;';
+		}
+
+		return $style;
 	}
 }

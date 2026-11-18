@@ -949,3 +949,60 @@
   - Custom attribute 1399 (`edition`): config legacy (không key) → vẫn áp dụng (`type=image`); nếu set `override_terms=0` → bị bỏ (`type=select`, fallback global).
   - Trang sản phẩm 1489 thật (curl): flag `0` → label `ZZZPRODUCTLABEL` xuất hiện **0** lần, tên gốc `40` còn; flag `1` → label xuất hiện **4** lần. Meta đã restore nguyên vẹn.
 - **Notes / follow-ups:** Toggle chỉ được lưu khi bấm **Save Swatches** (hoặc Update product) — bỏ tick mà không save thì FE không đổi. Dữ liệu trong bảng **không bị xoá** khi uncheck, nên tick lại là dùng lại ngay. Swatch Overview vẫn liệt kê config đã lưu (kể cả khi override tắt) vì đây là màn hình "dữ liệu đang có", không phải "dữ liệu đang dùng".
+
+### 2026-11-16 — Swatch Size cấp attribute + Swatch Dimensions (W × H) cho product loop
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** (a) thêm "Swatch Size" cho global attribute (Products → Attributes) vì trước đó chỉ có type/shape/layout/loop, muốn đổi size phải sửa tay từng product; (b) thêm "Swatch Dimensions (Width × Height)" ở Settings → Product Loop vì loop đang **hardcode 32px** và bỏ qua cả size global lẫn size per-attribute/per-product.
+- **Changed:**
+  - `src/Admin/AttributeConfig.php` — const `OPT_ATTR_SIZE_PREFIX = 'bpaswc_attr_size_'`; field **Swatch Size (px)** ở cả form Add và Edit attribute (12–120, trống = Inherit); save clamp 12–120 (ngoài range ⇒ `delete_option`); `delete_attribute_options()` xoá option; getter mới `get_swatch_size_for_taxonomy()` trả 0 khi inherit.
+  - `src/Swatches/SwatchDataProvider.php` — `resolve_size()` nhận thêm `$taxonomy`: product override (chỉ khi toggle bật, D-023) → attribute size → 0 (global); call site trong `build_group()` cập nhật.
+  - `src/Admin/ProductEditor.php` — placeholder ô "Swatch Size" hiện size kế thừa từ attribute (vd. 48) thay vì luôn "Inherit".
+  - `src/Settings/SettingsRegistry.php` — defaults `loop_swatch_width`/`loop_swatch_height` = 32; sanitize clamp 12–120.
+  - `src/Settings/Tabs/LoopTab.php` — row **Swatch Dimensions (Width × Height)** (2 input number, ẩn/hiện theo `enable_loop` như các field loop khác) + description.
+  - `src/Styling/StylingModule.php` — phát thêm `.bpaswc-loop-swatches{--bpaswc-loop-swatch-width:..px;--bpaswc-loop-swatch-height:..px;}` sau `:root{}`.
+  - `assets/scss/_loop.scss` — 3 chỗ hardcode `32px` → `var(--bpaswc-loop-swatch-width/height, 32px)` (item, button min-width/min-height, `+N more` badge).
+  - `src/Settings/DocumentsTab.php`, `docs/ARCHITECTURE.md` — docs cho size attribute + loop dimensions + thứ tự ưu tiên.
+  - `assets/css/swatches.css` — **dev rebuild** (webpack watcher đang tắt, đã khởi động lại `npm run dev`).
+- **Verification (DB/CSS/DOM thật, đã restore mọi option/meta):**
+  - `resolve_size` (product 1489, `pa_material`, attribute size 48): attribute-only → **48**; product override size 30 + toggle bật → **30**; toggle tắt (config vẫn lưu 30) → **48**; xoá attribute size → **0** (inherit global).
+  - Product panel: `placeholder` của ô size `pa_material` = **48**; attribute Edit form value = **48** + placeholder "Inherit"; Add form có field.
+  - Settings: `sanitize_settings()` giữ 24×44, clamp 999→120 và 2→12; `is_loop_visible`… `LoopTab::render()` in ra 2 field đúng name/value; `StylingModule::get_css()` phát `.bpaswc-loop-swatches{--bpaswc-loop-swatch-width:24px;--bpaswc-loop-swatch-height:44px;}`.
+  - Compiled CSS: 3 usage của `var(--bpaswc-loop-swatch-width, 32px)`.
+  - Chrome headless (CDP) trên `/shop/` thật với loop 24×44: wrapper var = 24px/44px; `.bpaswc-swatch-item` computed **24×44**; button computed `min-width:24px`, `min-height:44px` (width theo content); `.bpaswc-swatch-more` `min-width:24px`, `height:44px`.
+  - `php -l` 7 file OK; Stylelint toàn bộ SCSS OK.
+- **Notes / follow-ups:** Per-attribute/per-product size **chỉ áp product page** — loop dùng var riêng nên card không bị phá; đây là thay đổi có chủ đích (trước đó loop bỏ qua mọi size). Shape `round` + W≠H ⇒ ellipse (đã ghi trong description + docs). Watcher trước đó đã tắt, đã bật lại (`npm run dev`, PID mới). Chưa commit, chưa production build.
+
+### 2026-11-17 — Swatch Size đủ W × H ở mọi cấp, bỏ limit 12–120, đổi label, layout chỉ hiện cho Multi-Color
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** (a) Swatch Size cấp attribute phải có **2 ô Width × Height** như Settings global (không phải 1 ô); (b) đổi label "Swatch Dimensions" → "Swatch Size" ở mọi nơi; (c) bỏ giới hạn 12–120 px, chỉ cần > 0; (d) ở `/wp-admin/edit.php?post_type=product&page=product_attributes&edit=14`, **Multi-Color Layout chỉ hiện khi Swatch Type = Multi-Color**.
+- **Changed:**
+  - `src/Admin/AttributeConfig.php` — 2 option `bpaswc_attr_size_width_<id>` / `bpaswc_attr_size_height_<id>` (bỏ key 1 số vừa thêm ở entry trước, chưa từng release); form Add/Edit có 2 input `bpaswc_swatch_size_width|height` (min 1, không max, placeholder Inherit); save mỗi chiều nếu ≥ 1, ngược lại `delete_option`; `delete_attribute_options()` xoá cả 2; `get_swatch_size_for_taxonomy()` giờ trả `array{width,height}`. Row Multi-Color Layout có class `bpaswc-attr-layout-field` + inline `display:none` (edit form: hiện nếu type hiện tại là `multicolor`).
+  - `src/Swatches/SwatchDataProvider.php` — `resolve_size()` trả `array{width,height}`, resolve **từng chiều**: product override (toggle bật) → attribute → 0 (global); hỗ trợ config cũ `size` (1 số) cho cả 2 chiều; group phát `size_width`/`size_height`.
+  - `src/Swatches/SwatchRenderer.php` — `build_size_style()` chỉ emit chiều nào được set (giữ chiều còn lại theo global), fallback `size` cũ.
+  - `src/Admin/ProductEditor.php` — 2 input `[size_width]` `[size_height]` trong control "Swatch Size"; placeholder lấy đúng chiều kế thừa từ attribute; `persist_swatch_config()` lưu 2 key (không còn ghi `size`), mỗi chiều < 1 ⇒ 0.
+  - `src/Settings/SettingsRegistry.php` — bỏ clamp 12–120: global width/height và loop width/height chỉ yêu cầu ≥ 1, còn lại fallback default; `StylingModule` bỏ clamp tương ứng.
+  - `src/Settings/Tabs/GeneralTab.php`, `LoopTab.php` — label **Swatch Size** (`(Width × Height)`), `min="1"`, bỏ `max="120"`, cập nhật description.
+  - `src/Admin/SwatchOverview.php` — summary hiện `Size: 40 × 30 px` (hoặc `Width:` / `Height:` nếu chỉ set 1 chiều), có fallback `size` cũ.
+  - `src/Core/AssetLoader.php` — load admin assets trên `product_page_product_attributes`.
+  - `admin/js/src/settings.js` — `initAttributeConfig()`: toggle `.bpaswc-attr-layout-field` theo `select[name="bpaswc_swatch_type"]` (bind change + sync lúc load).
+  - `src/Settings/DocumentsTab.php`, `docs/ARCHITECTURE.md` — docs mới (W×H, bỏ limit, layout conditional).
+  - `admin/js/settings.js` + `settings.asset.php` — **dev rebuild** (watcher đang chạy). Không đổi SCSS/CSS lần này.
+- **Verification (DB/HTML/DOM thật, đã restore option/meta):**
+  - Sanitize: `swatch_width=200` giữ **200**, `swatch_height=0` → **36** (default); `loop_swatch_width=150` giữ **150**, loop height rỗng → **32**.
+  - Provider (1489, `pa_material`, attribute 48×30): attr-only → **48/30**; product override width 40 (không height) → **40/30**; config cũ `size=50` → **50/50**; renderer inline style = `--bpaswc-swatch-width:40px;--bpaswc-swatch-height:30px;`.
+  - Panel: 2 input/attr, placeholder **48** và **30**; `persist_swatch_config()` → `size_width=40, size_height=0`, **không** còn key `size`.
+  - Attribute forms: Add có 2 input + layout ẩn; Edit type=button → `display:none`, type=multicolor → hiện.
+  - Chrome headless (form thật + compiled `settings.js`): initial `none` → chọn multicolor `table-row` → chọn color `none`.
+  - Overview summary: `Size: 40 × 30 px` / `Width: 40px` / `Height: 30px`.
+  - Labels: General + Loop đều "Swatch Size", không còn "Swatch Dimensions", không còn `max="120"`.
+  - `php -l` 11 file OK; ESLint + Stylelint OK.
+- **Notes / follow-ups:** Config product cũ dạng `size` (1 số) vẫn đọc được (cả 2 chiều) cho tới khi Save trong panel — lần Save kế tiếp sẽ ghi thành `size_width`/`size_height`. Loop vẫn dùng size riêng (`loop_swatch_width/height`). Attribute screen giờ load `admin/js/settings.js`, nên thay đổi JS admin sẽ áp dụng cả trang Attributes. Chưa commit, chưa production build.
+
+### 2026-11-17 — CSS: label trang Products → Attributes đậm 600
+- **Agent:** deepseek-v4.1-flash
+- **Goal:** Trên `edit.php?post_type=product&page=product_attributes` (Add/Edit attribute) label đang 400 theo WP core; cần **600** cho toàn bộ label.
+- **Changed:**
+  - `admin/scss/admin.scss` — block cuối file: `body.product_page_product_attributes { .form-table th, .form-table th label, .form-wrap label, .form-field > label { font-weight: 600; } }`. `product_page_product_attributes` là body class WP tự sinh từ `$hook_suffix` (`wp-admin/admin-header.php`), nên chỉ áp trang Attributes, không đụng product/term/settings.
+  - `admin/css/admin.css` — **dev rebuild** từ watcher.
+- **Verification:** `wp_enqueue_style('bpaswc-admin')` = enqueued khi `$hook_suffix = product_page_product_attributes`, không enqueue ở `index.php` (nên CSS có mặt trên trang này). Trang test nạp `wp-admin/css/forms.css` + `admin.css` (Chrome headless, `getComputedStyle`): có body class → `.form-wrap label` = **600**, `th` = 600, `th label` = 600; bỏ body class → `.form-wrap label` về **400** ⇒ rule đúng scope (core đã set `th` 600 ở dòng sau nên `th` không đổi). Stylelint OK.
+- **Notes / follow-ups:** Không sửa core CSS, không dùng `!important`. Trang Edit attribute vốn đã 600 ở `th`; phần 400 thật sự nằm ở các label `.form-wrap` của form Add.
