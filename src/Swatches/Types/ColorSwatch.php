@@ -48,7 +48,7 @@ class ColorSwatch extends AbstractSwatchType {
 
 		$classes    = $this->build_classes( $term_data, $settings, $is_selected, $is_disabled, $shape );
 		$tooltip_id = $this->tooltip_link( $term_data, $settings );
-		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ), $tooltip_id );
+		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, $tooltip_id );
 
 		$html  = sprintf( '<span class="%s"%s>', esc_attr( implode( ' ', $classes ) ), $attributes );
 		$html .= $this->render_state_layer();

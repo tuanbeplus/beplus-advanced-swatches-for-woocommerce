@@ -337,7 +337,22 @@ class SwatchDataProvider extends AbstractModule {
 		}
 
 		foreach ( $options as $option ) {
-			$terms[] = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index, $layout );
+			$term = $this->build_term( $product, $attribute_name, $taxonomy, (string) $option, $shape, $product_config, $type, $variation_index, $layout );
+
+			// A taxonomy attribute whose option has no term (term_id 0) comes
+			// from stale variation meta: WooCommerce never offers it in the
+			// native <select>, so the swatch could never select anything —
+			// clicking it silently does nothing (ghost option, D-019).
+			// Custom attributes have no taxonomy, so they are kept as-is.
+			if ( '' !== $taxonomy && 0 === (int) $term['term_id'] ) {
+				continue;
+			}
+
+			$terms[] = $term;
+		}
+
+		if ( empty( $terms ) ) {
+			return null;
 		}
 
 		$group = array(
@@ -502,10 +517,6 @@ class SwatchDataProvider extends AbstractModule {
 				$colors = ColorPattern::normalize_colors( $term_overrides['colors'] );
 			}
 
-			if ( ! empty( $term_overrides['tooltip'] ) ) {
-				$tooltip = (string) $term_overrides['tooltip'];
-			}
-
 			// Per-product label text for the Button / Label swatch type.
 			if ( ! empty( $term_overrides['label'] ) ) {
 				$label = (string) $term_overrides['label'];
@@ -534,6 +545,10 @@ class SwatchDataProvider extends AbstractModule {
 			'shape'           => $shape,
 			'disabled'        => (bool) $availability['disabled'],
 			'variation_image' => $variation_image,
+			'variation_srcset' => (string) $availability['image_srcset'],
+			'variation_image_large'  => (string) $availability['image_large'],
+			'variation_image_width'  => (int) $availability['image_width'],
+			'variation_image_height' => (int) $availability['image_height'],
 		);
 
 		return $term_data;
@@ -555,7 +570,15 @@ class SwatchDataProvider extends AbstractModule {
 			'available_count' => 0,
 		);
 
-		foreach ( $product->get_children() as $child_id ) {
+		$child_ids = array_map( 'absint', (array) $product->get_children() );
+
+		// Prime the post + postmeta caches for every variation in one query each,
+		// instead of one `wp_posts` + one `wp_postmeta` query per `wc_get_product()`.
+		if ( ! empty( $child_ids ) ) {
+			_prime_post_caches( $child_ids, true, true );
+		}
+
+		foreach ( $child_ids as $child_id ) {
 			$variation = wc_get_product( $child_id );
 			if ( ! $variation instanceof \WC_Product_Variation ) {
 				continue;
@@ -566,8 +589,14 @@ class SwatchDataProvider extends AbstractModule {
 				++$index['available_count'];
 			}
 
-			$image_id  = $variation->get_image_id();
-			$image_url = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
+			$image_id      = $variation->get_image_id();
+			$image_url     = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'woocommerce_thumbnail' ) : '';
+			// Responsive candidates for the loop image swap. Read from the same
+			// attachment whose metadata `wp_get_attachment_image_url()` just
+			// primed, so this adds no query; without them the card falls back to
+			// the single 400×400 thumbnail and loses its aspect ratio.
+			$image_srcset  = $image_id ? (string) wp_get_attachment_image_srcset( $image_id, 'large' ) : '';
+			$image_large   = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'large' ) : '';
 
 			foreach ( $variation->get_variation_attributes() as $v_key => $v_val ) {
 				$attr_key = $this->normalize_attribute_key( (string) $v_key );
@@ -589,8 +618,12 @@ class SwatchDataProvider extends AbstractModule {
 				$opt_key = sanitize_title( (string) $v_val );
 				if ( ! isset( $index['attributes'][ $attr_key ]['options'][ $opt_key ] ) ) {
 					$index['attributes'][ $attr_key ]['options'][ $opt_key ] = array(
-						'in_stock'  => false,
-						'image_url' => '',
+						'in_stock'     => false,
+						'image_url'    => '',
+						'image_srcset' => '',
+						'image_large'  => '',
+						'image_width'  => 0,
+						'image_height' => 0,
 					);
 				}
 
@@ -598,9 +631,21 @@ class SwatchDataProvider extends AbstractModule {
 					$index['attributes'][ $attr_key ]['options'][ $opt_key ]['in_stock'] = true;
 				}
 
-				if ( '' === $index['attributes'][ $attr_key ]['options'][ $opt_key ]['image_url'] && '' !== $image_url ) {
-					$index['attributes'][ $attr_key ]['options'][ $opt_key ]['image_url'] = $image_url;
+				$bucket =& $index['attributes'][ $attr_key ]['options'][ $opt_key ];
+				if ( '' === $bucket['image_url'] && '' !== $image_url ) {
+					$bucket['image_url']    = $image_url;
+					$bucket['image_srcset'] = $image_srcset;
+					$bucket['image_large']  = $image_large;
+
+					// The attachment's intrinsic ratio keeps the card's photo box
+					// identical before and after the swap (CLS stays 0).
+					$meta = $image_id ? wp_get_attachment_metadata( $image_id ) : array();
+					if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
+						$bucket['image_width']  = (int) $meta['width'];
+						$bucket['image_height'] = (int) $meta['height'];
+					}
 				}
+				unset( $bucket );
 			}
 		}
 
@@ -613,12 +658,16 @@ class SwatchDataProvider extends AbstractModule {
 	 * @param array<string, mixed> $index          Variation index.
 	 * @param string               $attribute_name Attribute key.
 	 * @param string               $option         Option slug or name.
-	 * @return array{disabled: bool, image_url: string}
+	 * @return array{disabled: bool, image_url: string, image_srcset: string, image_large: string, image_width: int, image_height: int}
 	 */
 	private function get_option_availability( array $index, string $attribute_name, string $option ): array {
 		$result = array(
-			'disabled'  => false,
-			'image_url' => '',
+			'disabled'     => false,
+			'image_url'    => '',
+			'image_srcset' => '',
+			'image_large'  => '',
+			'image_width'  => 0,
+			'image_height' => 0,
 		);
 
 		if ( empty( $index['attributes'] ) ) {
@@ -635,8 +684,12 @@ class SwatchDataProvider extends AbstractModule {
 		$option  = $bucket['options'][ $opt_key ] ?? null;
 
 		if ( is_array( $option ) ) {
-			$result['image_url'] = (string) ( $option['image_url'] ?? '' );
-			$result['disabled']  = empty( $option['in_stock'] ) && empty( $bucket['any_in_stock'] );
+			$result['image_url']    = (string) ( $option['image_url'] ?? '' );
+			$result['image_srcset'] = (string) ( $option['image_srcset'] ?? '' );
+			$result['image_large']  = (string) ( $option['image_large'] ?? '' );
+			$result['image_width']  = (int) ( $option['image_width'] ?? 0 );
+			$result['image_height'] = (int) ( $option['image_height'] ?? 0 );
+			$result['disabled']     = empty( $option['in_stock'] ) && empty( $bucket['any_in_stock'] );
 		} else {
 			// No variation exists for this option at all.
 			$result['disabled'] = true;

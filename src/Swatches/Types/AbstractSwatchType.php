@@ -73,12 +73,11 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param string               $attribute Attribute name.
 	 * @param bool                 $is_disabled Disabled state.
 	 * @param bool                 $is_selected Selected state.
-	 * @param string               $image_url Optional variation image url for loop swap.
 	 * @param string               $describedby Optional id of a tooltip that adds
 	 *                                          information beyond the accessible name.
 	 * @return string
 	 */
-	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $image_url = '', string $describedby = '' ): string {
+	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $describedby = '' ): string {
 		$attributes = array(
 			'role'           => 'button',
 			'tabindex'       => $is_disabled ? '-1' : '0',
@@ -97,8 +96,31 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 			$attributes['aria-describedby'] = $describedby;
 		}
 
-		if ( ! empty( $image_url ) ) {
-			$attributes['data-image'] = $image_url;
+		// Loop image swap payload. The card image is swapped client-side, so it
+		// must carry what the theme's <img> needs to stay sharp and keep its
+		// box: the `large` candidate (what `src` becomes), the full srcset for
+		// responsive selection, and the attachment's intrinsic size so a theme
+		// that relies on the media ratio can pin it.
+		$variation_image = isset( $term_data['variation_image'] ) ? (string) $term_data['variation_image'] : '';
+		if ( '' !== $variation_image ) {
+			$attributes['data-image'] = $variation_image;
+
+			$srcset = isset( $term_data['variation_srcset'] ) ? (string) $term_data['variation_srcset'] : '';
+			if ( '' !== $srcset ) {
+				$attributes['data-image-srcset'] = $srcset;
+			}
+
+			$large = isset( $term_data['variation_image_large'] ) ? (string) $term_data['variation_image_large'] : '';
+			if ( '' !== $large ) {
+				$attributes['data-image-large'] = $large;
+			}
+
+			$width  = isset( $term_data['variation_image_width'] ) ? (int) $term_data['variation_image_width'] : 0;
+			$height = isset( $term_data['variation_image_height'] ) ? (int) $term_data['variation_image_height'] : 0;
+			if ( $width > 0 && $height > 0 ) {
+				$attributes['data-image-width']  = (string) $width;
+				$attributes['data-image-height'] = (string) $height;
+			}
 		}
 
 		$output = '';

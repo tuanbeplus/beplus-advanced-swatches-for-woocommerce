@@ -5,6 +5,10 @@
  * @package BeplusAdvancedSwatchesForWoocommerce
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 $bpaswc_index = __DIR__ . '/index.js';
 
 return array(

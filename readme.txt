@@ -10,7 +10,7 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: beplus-advanced-swatches-for-woocommerce
 Domain Path: /languages
 
-Transform WooCommerce product variation dropdowns into beautiful visual swatches — color, image, button, or enhanced select — on single products and shop loops.
+Transform WooCommerce variation dropdowns into visual swatches — color, image, button, or select — on single products and shop loops.
 
 == Description ==
 

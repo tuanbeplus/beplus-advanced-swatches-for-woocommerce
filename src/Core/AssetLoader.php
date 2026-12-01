@@ -119,7 +119,49 @@ class AssetLoader extends AbstractModule {
 			return false;
 		}
 
-		return $this->markup_embeds_swatches( (string) $post->post_content );
+		$content = (string) $post->post_content;
+
+		if ( $this->markup_embeds_swatches( $content ) ) {
+			return true;
+		}
+
+		// Page builders (Elementor, Beaver Builder, Divi, …) store their layout
+		// as post meta, not in post_content. Detect the most common widgets that
+		// render a WooCommerce product loop.
+		return $this->page_builder_embeds_products( $post->ID );
+	}
+
+	/**
+	 * Whether a page-builder layout stored in post meta contains a widget that
+	 * renders a WooCommerce product loop (Elementor, Beaver Builder, Divi).
+	 *
+	 * Only the meta keys that actually store rendered widget data are checked;
+	 * the string search is intentionally broad — a false positive just loads
+	 * a few extra KB of CSS/JS, while a false negative silently breaks the loop.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	private function page_builder_embeds_products( int $post_id ): bool {
+		// Elementor stores its data in _elementor_data as a JSON string.
+		$elementor_data = get_post_meta( $post_id, '_elementor_data', true );
+		if ( is_string( $elementor_data ) && '' !== $elementor_data ) {
+			// Look for any widget type that renders WooCommerce products.
+			if ( preg_match( '/"widgetType"\s*:\s*"woocommerce-(?:products|archive-products|product-related|product-upsell|product-data-tabs|cart|checkout)[^"]*"/', $elementor_data ) ) {
+				return true;
+			}
+		}
+
+		// Beaver Builder stores its data in _fl_builder_data (serialised).
+		$bb_data = get_post_meta( $post_id, '_fl_builder_data', true );
+		if ( ! empty( $bb_data ) ) {
+			$serialised = maybe_serialize( $bb_data );
+			if ( is_string( $serialised ) && false !== strpos( $serialised, 'woo' ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

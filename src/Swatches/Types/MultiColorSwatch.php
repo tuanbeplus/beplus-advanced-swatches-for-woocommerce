@@ -66,7 +66,7 @@ class MultiColorSwatch extends AbstractSwatchType {
 
 		$classes    = $this->build_classes( $term_data, $settings, $is_selected, $is_disabled, $shape );
 		$tooltip_id = $this->tooltip_link( $term_data, $settings );
-		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, (string) ( $term_data['variation_image'] ?? '' ), $tooltip_id );
+		$attributes = $this->build_attributes( $term_data, $attribute, $is_disabled, $is_selected, $tooltip_id );
 
 		$style = 'background-color:' . $base . ';';
 		if ( '' !== $image ) {

@@ -8,12 +8,13 @@
 	padding: 0;
 	background-color: $bpaswc-md-surface-container;
 
-	.bpaswc-swatch-item__image {
+	img.bpaswc-swatch-item__image {
 		display: block;
 		width: 100%;
 		height: 100%;
 		border-radius: inherit;
 		object-fit: cover;
+		margin: 0;
 	}
 
 	.bpaswc-swatch-item__label {
@@ -21,5 +22,36 @@
 		font-size: $bpaswc-font-image;
 		line-height: 1.1;
 		text-align: center;
+	}
+}
+
+// Guard against theme/page-builder CSS resets (e.g. Elementor's global
+// `img { width: auto; max-width: 100%; }`) that would cause image swatches to
+// overflow their fixed-size container. The double-class selector raises
+// specificity without !important and without depending on a parent selector
+// that may not be present in every render context.
+.bpaswc-swatch-item--image.bpaswc-swatch-item--image {
+	img.bpaswc-swatch-item__image {
+		display: block;
+		width: 100%;
+		height: 100%;
+		max-width: 100%;
+		max-height: 100%;
+		border-radius: inherit;
+		object-fit: cover;
+		margin: 0;
+	}
+}
+
+// Legacy WooCommerce selector kept for themes that override the default
+// ul.products img reset with their own rules.
+.woocommerce ul.products li.product {
+	img.bpaswc-swatch-item__image {
+		display: block;
+		width: 100%;
+		height: 100%;
+		border-radius: inherit;
+		object-fit: cover;
+		margin: 0;
 	}
 }

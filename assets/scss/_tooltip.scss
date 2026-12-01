@@ -12,7 +12,11 @@
 	position: absolute;
 	left: 50%;
 	z-index: 30;
-	transform: translate(-50%, 0);
+
+	// `--bpaswc-tip-shift` is set per swatch by the script when a bubble would
+	// cross the viewport edge (long labels on a narrow card grid).
+	transform: translate(calc(-50% + var(--bpaswc-tip-shift, 0px)), 0) scale(0);
+	transform-origin: center bottom;
 	padding: 6px 12px;
 	border-radius: $bpaswc-md-shape-sm;
 	background-color: $bpaswc-tooltip-bg;
@@ -32,10 +36,12 @@
 		transform $bpaswc-md-duration-medium $bpaswc-md-ease-emphasized;
 
 	// Tail. The bubble background covers the inner half; the outer half is the point.
+	// The tail stays aimed at the swatch centre even when the bubble is nudged
+	// sideways to stay inside the viewport.
 	&::before {
 		content: '';
 		position: absolute;
-		left: 50%;
+		left: calc(50% - var(--bpaswc-tip-shift, 0px));
 		z-index: -1;
 		width: 10px;
 		height: 10px;
@@ -46,7 +52,8 @@
 
 .bpaswc-tooltip--top {
 	bottom: calc(100% + 10px);
-	transform: translate(-50%, 6px);
+	transform: translate(calc(-50% + var(--bpaswc-tip-shift, 0px)), 6px) scale(0);
+	transform-origin: center bottom;
 
 	&::before {
 		bottom: -4px;
@@ -57,7 +64,8 @@
 
 .bpaswc-tooltip--bottom {
 	top: calc(100% + 10px);
-	transform: translate(-50%, -6px);
+	transform: translate(calc(-50% + var(--bpaswc-tip-shift, 0px)), -6px) scale(0);
+	transform-origin: center top;
 
 	&::before {
 		top: -4px;
@@ -70,7 +78,7 @@
 .bpaswc-swatch-item:focus-visible .bpaswc-tooltip {
 	opacity: 1;
 	visibility: visible;
-	transform: translate(-50%, 0);
+	transform: translate(calc(-50% + var(--bpaswc-tip-shift, 0px)), 0) scale(1);
 }
 
 // A click on an option that cannot be selected must not be silent. The JS adds
@@ -78,7 +86,7 @@
 .bpaswc-swatch-item--hint .bpaswc-tooltip {
 	opacity: 1;
 	visibility: visible;
-	transform: translate(-50%, 0);
+	transform: translate(calc(-50% + var(--bpaswc-tip-shift, 0px)), 0) scale(1);
 }
 
 // Keep the tooltip in the accessibility tree as an `aria-describedby` target

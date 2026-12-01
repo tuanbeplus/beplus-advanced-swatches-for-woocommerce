@@ -107,6 +107,7 @@ class SettingsRegistry extends AbstractModule {
 			'loop_swatch_width'     => 32,
 			'loop_swatch_height'    => 32,
 			'loop_more_text'        => '+{count} more',
+			'loop_show_label'       => false,
 			'loop_image_swap'       => false,
 			'loop_lazy_load'        => false,
 
@@ -252,6 +253,7 @@ class SettingsRegistry extends AbstractModule {
 		$loop_limit = absint( $input['loop_swatch_limit'] ?? 0 );
 		$output['loop_swatch_limit'] = min( 20, max( 0, $loop_limit ) );
 		$output['loop_more_text']    = sanitize_text_field( $input['loop_more_text'] ?? $defaults['loop_more_text'] );
+		$output['loop_show_label']   = ! empty( $input['loop_show_label'] );
 		$output['loop_image_swap']   = ! empty( $input['loop_image_swap'] );
 		$output['loop_lazy_load']    = ! empty( $input['loop_lazy_load'] );
 

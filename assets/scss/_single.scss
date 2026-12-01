@@ -73,6 +73,7 @@ th.label.bpaswc-label--hidden {
 .variations tr:has(.bpaswc-single-dock) td.value,
 .variations tr:has(.bpaswc-label--hidden) td.value {
 	width: 100% !important;
+	background-color: transparent !important;
 }
 
 // Hide WooCommerce's default reset variations clear CTA only when the JS

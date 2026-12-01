@@ -1,13 +1,11 @@
 # AGENTS.md — Working Log & Notes for AI Agents
 
 > Shared working memory for AI coding agents (and humans) on this plugin.
-> Last updated: **2026-11-12** by **deepseek-v4.1-flash**.
+> Last updated: **2026-11-30** by **claude-sonnet-4-6**.
 
 **Why this file is short:** `AGENTS.md` is injected into every AI request, so it
-holds only the rules, environment gotchas and current state. The full
-append-only task history lives in **[`docs/TASK_LOG.md`](docs/TASK_LOG.md)**
-(70 entries, ~154 KB) and is read only when you need the background of a
-specific change.
+holds only the rules, environment gotchas and current state. The rolling summary
+in §3 is the task history — there is no separate task log file.
 
 ---
 
@@ -15,14 +13,10 @@ specific change.
 
 1. **Read this file first** before making changes — it records environment
    gotchas, conventions, and the current state.
-2. Read **[`docs/TASK_LOG.md`](docs/TASK_LOG.md)** only when you need the history
-   of a specific change; do not load it by reflex. Read `docs/AI_CONTEXT.md`,
-   `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` or `docs/TODO.md` when the task
-   touches them.
-3. After completing a task, **append** a dated entry to the bottom of
-   `docs/TASK_LOG.md` using the template in §2. Then update the rolling summary in
-   §3 (add the newest line, drop the oldest **summary** line — never touch the
-   archived entries). Never delete or rewrite a past entry.
+2. Read `docs/AI_CONTEXT.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` or
+   `docs/TODO.md` when the task touches them.
+3. After completing a task, update the rolling summary in §3 (add the newest
+   line at the top, drop the oldest line when it gets too long).
 4. If you discover a new environment/tooling trap, add it to
    [Environment & Tooling Gotchas](#1-environment--tooling-gotchas).
 5. If you change a build artifact (compiled CSS/JS), say so explicitly in your entry.
@@ -90,30 +84,35 @@ specific change.
 
 ---
 
-## 2. Task Entry Template
+## 2. Task Entry Format
 
-Append this block to the **bottom** of [`docs/TASK_LOG.md`](docs/TASK_LOG.md):
+Add a one-line summary to the **top** of §3 after completing a task:
 
-```markdown
-### YYYY-MM-DD — <short title>
-- **Agent:** <model id>
-- **Goal:** <what was asked>
-- **Changed:**
-  - `path/to/file` — <what changed and why>
-  - (state explicitly if compiled assets were regenerated, and in which mode)
-- **Verification:** <commands run / result>
-- **Notes / follow-ups:** <gotchas, open questions, next steps>
+```
+- **YYYY-MM-DD — <short title>.** <what changed, which files, how verified>.
 ```
 
-Keep it short. If the outcome is a durable rule, add it to `docs/DECISIONS.md`
-and say so in one line here instead of repeating the reasoning.
+If the outcome is a durable rule, add it to `docs/DECISIONS.md` instead of
+repeating the reasoning here.
 
 ---
 
 ## 3. Recent changes (rolling summary)
 
-Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LOG.md).
+Newest first.
 
+- **2026-12-01 11:20 — Round 3 re-verified on Boss's order; no further code change.** `npm run build` re-run: every asset "compared for emit", identical to the 10:51 build. Measured again on the live site (Chrome headless, real mouse): `/shop/` Jordan card 660→660 px at 1280 and 471→471 px at 375 after clicking "White / Black / Khaki", `currentSrc` `AIRJORDAN1LOWGSPK-kh-768x960.avif` / `-kh-240x300.avif`, srcset kept, row below top unchanged (977 / 747), CLS delta 0, swap 16 ms; PS5 loads with "Dark Red" selected, no `--out-of-stock` on the selected item, availability "58 in stock", clicking "Green Camo" still selects (aria-pressed true). Tooltip `scrollWidth == clientWidth` at 360/375/390 and hover/focus bubble stays inside (right edge 352/367/377). Loop out-of-stock still blocked (hint only) per D-019.
+
+- **2026-12-01 — Loop image swap repaired, PS5 auto-select, tooltip overflow (front-end lane, round 3).** Three separate causes, three separate edits. (1) **Loop image (`/shop/`)**: `swapImage()` was assigning the `woocommerce_thumbnail` and calling `.removeAttr('srcset sizes')`, so every card collapsed to a 400×400 crop — Jordan card 660 → 568 px at 1280 and 471 → 431 px at 375, with the row below shifting −92 px. The variation index now publishes `image_srcset` / `image_large` / attachment `image_width`+`image_height` (same attachment, no extra query), `AbstractSwatchType::build_attributes()` exposes them as `data-image-srcset` / `data-image-large` / `data-image-width|height`, and the swap keeps the original `width`/`height` attributes and `sizes` while installing the full candidate set. Measured: card height identical before/after (660→660 / 477→477 / 690→690), 4–5 srcset candidates retained, CLS 0, swap 1.9–5.8 ms. (2) **PS5 auto-select**: `autoSelectFirst()` picked the first non-`--disabled` swatch; after the D-019 split put out-of-stock on its own axis, that was `White` (out of stock) on load. It now skips `--out-of-stock` too. Manual clicks are untouched — clicking `White` still selects it and shows "Out of stock" (D-019 preserved). (3) **Tooltip overflow at 375 px**: the bubble is `position: absolute` but `visibility: hidden` alone keeps it in the scroll box, and a centred bubble on an edge swatch reached x=393 on a 375 px viewport (`documentElement.scrollWidth` 393 vs 375). Hidden now also `scale(0)`, and a new `positionTooltip()` writes `--bpaswc-tip-shift` per swatch so a visible bubble is nudged inside the viewport (tail stays aimed at the swatch). Measured: `scrollWidth == clientWidth` at 375 and 1280, every hovered tooltip right edge ≤ 367 on a 375 px screen. `npm run build` run — JS 11,218 B md5 `7f37798ab3e6858e93ae13797c8624dc`, CSS 15,227 B md5 `af1c78bbfc469961560a19770c475d78` (both 2026-12-01 10:48–10:51 +07). ESLint clean, stylelint clean, `php -l` clean on all touched files. Note: card0 (Jordan) and card3 (Polo) report "no src change" in automation because their first non-selected swatch maps to the product's own default image — clicking a different swatch does swap (verified with `white-black-khaki` → `AIRJORDAN1LOWGSPK-kh-819x1024.avif`, `Navy` → `polo-charcoal-navy-model.jpg`).
+
+- **2026-12-01 — Swatch state model unified (front-end lane).** `assets/js/src/swatches.js`: `--disabled` is now derived from the native `<select>` alone (`selectable`), so the dim state, `cursor`, and `aria-disabled` can no longer disagree (1419 ghost option was clickable-looking but announced disabled). Out-of-stock is a separate axis: `--out-of-stock` (cross line) comes from the server snapshot plus a new `stock` map in `resolveOptionAvailability()`, and an option the dropdown still offers stays selectable — D-019 unchanged. Clicking a non-offered swatch now flashes the tooltip instead of silently doing nothing; `data-bpaswc-static-disabled` snapshot removed (dead). Production build run at Cook's request → `assets/js/swatches.js` (and admin/CSS bundles) rebuilt minified. Verified with Chrome headless + CDP: 1489 leather → sizes 42/43 `--disabled` + `aria-disabled=true`, select stays 40, tooltip `42 – Unavailable with this selection`; PS5 `Green Camo` selectable, select updates, notice "Out of stock"; 1419 has no ghost group; 1450 full matrix has no false disabled.
+
+- **2026-12-01 — Swatch audit fixes (backend lane).** (1) `SwatchDataProvider::build_group` now drops options of a taxonomy attribute whose `resolve_term()` returns `term_id === 0` (ghost options WooCommerce never offers in the native `<select>`, e.g. product 1419 `pa_material` → click was silently dead, D-019); a group left with no terms returns `null` so the empty select is not left without its swatch group. Custom attributes (no taxonomy) keep every option. (2) `build_variation_index` primes post+postmeta with `_prime_post_caches( $child_ids, true, true )` before the loop: 5 products 220 → 61 queries, full 5-product payload 283 → 124. (3) `REST SwatchController::get_product_swatches` returns 404 for trashed/draft/unpublished products instead of `200 []` (shape is now always the object). (4) Removed the dead per-product `tooltip` read in `build_term` (never persisted, never shipped). PHP only — no compiled asset changed. Verified with WordPress-bootstrapped probes + HTTP against the Local site.
+- **2026-11-30 — Fix: assets không load trên Elementor page (root cause loop lỗi).** `content_embeds_swatches()` không detect page builder; thêm `page_builder_embeds_products()` đọc `_elementor_data` meta, regex match `widgetType: woocommerce-products/archive-products/...`; cũng cover Beaver Builder. Verified bằng PHP + WP bootstrap: post 1708 match đúng.
+- **2026-11-30 — Fix: image swatch bị stretch trong Elementor loop.** Elementor global `img` reset override lên `img.bpaswc-swatch-item__image`; thêm double-class selector `.bpaswc-swatch-item--image.bpaswc-swatch-item--image img` + `max-width/height:100%` để tăng specificity không dùng `!important`. Dev build.
+- **2026-11-30 — Fix: Swap Image on Click không hoạt động trên block themes.** `swapImage()` chỉ có selector classic theme; thêm `.wc-block-grid__product-image img`, `.wc-block-components-product-image img`, `.wp-block-woocommerce-product-image img`. Dev build.
+- **2026-11-30 — Plugin Check fixes.** `index.asset.php` thêm ABSPATH guard (1 ERROR); `readme.txt` short description rút về 137 ký tự; bỏ `load_plugin_textdomain()` deprecated; `AGENTS.md` vào `.distignore`.
+- **2026-11-30 — Loop: toggle Show Attribute Label.** `loop_show_label` (default `false`) ở Loop tab; `SwatchRenderer` override `show_attribute_label` cho context `loop`; single/block không đổi.
 - **2026-11-17 — Attributes screen labels at 600.** `admin.scss` targets
   `body.product_page_product_attributes` (body class WP derives from the hook) so
   `.form-table th` / `.form-wrap label` stop at WP's 400; no core overrides.
@@ -218,7 +217,7 @@ Newest first. Full detail for every line is in [`docs/TASK_LOG.md`](docs/TASK_LO
 
 ## 4. Known Issues / Backlog (from review)
 
-**All audited items are closed.** The 2026-11-04 static review produced H1–H2, M1–M7 and L1–L11; every one is fixed, closed as not-a-bug, or declined. The full evidence for each item lives in [`docs/TASK_LOG.md`](docs/TASK_LOG.md) — look up the date, not a summary here.
+**All audited items are closed.** The 2026-11-04 static review produced H1–H2, M1–M7 and L1–L11; every one is fixed, closed as not-a-bug, or declined.
 
 | Item | Outcome | Details |
 | --- | --- | --- |
@@ -258,7 +257,7 @@ Behaviour rules that were found later (gallery, out-of-stock, cross-attribute av
 - Requirements: PHP ≥ 7.4, WordPress ≥ 6.5, WooCommerce active.
 - Templates are overridable from `your-theme/beplus-advanced-swatches-for-woocommerce/`.
 - **Skills live in `.agents/skills/<id>/SKILL.md`** (open Agent Skills standard). OpenCode reads them through the symlink `.opencode/skills → ../.agents/skills`; Cursor and Warp read `.agents/skills/` directly. Edit only `.agents/skills/` — never a copy. See §0 item 8 for which skill to load.
-- `docs/` holds the durable docs (`AI_CONTEXT.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TODO.md`, `ROADMAP.md`, `PROJECT_RULES.md`, `CONTRIBUTING.md`) plus the full append-only history in `TASK_LOG.md` (do not load it unless you need the past).
+- `docs/` holds the durable docs (`AI_CONTEXT.md`, `ARCHITECTURE.md`, `DECISIONS.md`, `TODO.md`, `ROADMAP.md`, `PROJECT_RULES.md`, `CONTRIBUTING.md`).
 - Verification environment (Local DB socket, `wp-load.php` bootstrap, Chrome/CDP probe) is documented in the `bpaswc-verify` skill, not here.
 
 ---

@@ -34,6 +34,7 @@ class LoopTab {
 		$loop_width    = absint( $settings['loop_swatch_width'] ?? 32 );
 		$loop_height   = absint( $settings['loop_swatch_height'] ?? 32 );
 		$more_text     = $settings['loop_more_text'] ?? '+{count} more';
+		$show_label    = ! empty( $settings['loop_show_label'] );
 		$image_swap    = ! empty( $settings['loop_image_swap'] );
 		$lazy_load     = ! empty( $settings['loop_lazy_load'] );
 		?>
@@ -98,6 +99,16 @@ class LoopTab {
 						<td>
 							<input type="text" id="bpaswc-more-text" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[loop_more_text]" value="<?php echo esc_attr( $more_text ); ?>" class="regular-text">
 							<p class="description"><?php echo esc_html__( 'Use {count} as placeholder for remaining swatches (e.g., "+{count} more").', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						</td>
+					</tr>
+					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">
+						<th scope="row"><?php echo esc_html__( 'Show Attribute Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></th>
+						<td>
+							<label class="bpaswc-switch">
+								<input type="checkbox" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[loop_show_label]" value="1" <?php checked( $show_label ); ?>>
+								<span class="bpaswc-switch__slider"></span>
+							</label>
+							<span class="bpaswc-switch__label"><?php echo esc_html__( 'Display the attribute name above each swatch group in product cards', 'beplus-advanced-swatches-for-woocommerce' ); ?></span>
 						</td>
 					</tr>
 					<tr class="bpaswc-loop-field" style="<?php echo $enable_loop ? '' : 'display:none;'; ?>">

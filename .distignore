@@ -22,6 +22,7 @@ webpack.config.js
 BUILD_PLAN.md
 .opencode
 .agents
+AGENTS.md
 
 # Agent-facing / developer documentation — not part of the distributed plugin.
 docs

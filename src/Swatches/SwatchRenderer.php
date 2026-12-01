@@ -153,6 +153,12 @@ class SwatchRenderer extends AbstractModule {
 			$settings['loop_lazy_load'] = false;
 		}
 
+		// Loop has its own label toggle; override the global show_attribute_label
+		// for loop context so each context can be controlled independently.
+		if ( 'loop' === $context ) {
+			$settings['show_attribute_label'] = ! empty( $settings['loop_show_label'] );
+		}
+
 		$attribute  = isset( $group['attribute_raw'] ) ? (string) $group['attribute_raw'] : '';
 		$terms      = isset( $group['terms'] ) && is_array( $group['terms'] ) ? $group['terms'] : array();
 		$size_style = $this->build_size_style( $group );

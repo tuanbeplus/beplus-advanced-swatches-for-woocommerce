@@ -34,9 +34,27 @@
 		// Lighter elevation in the denser card layout.
 		box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
 
+		// The elevation above compiles after the shared `:focus-visible` rule in
+		// `mixins` and wins on equal specificity, which left keyboard focus with
+		// no visible indicator on the loop (WCAG 2.4.7). Restore the MD3 ring
+		// here with a higher specificity, and keep it above the selected-state
+		// rules so a selected loop swatch still shows focus.
+		&:focus-visible {
+			outline: none;
+			box-shadow: 0 0 0 2px $bpaswc-md-surface, 0 0 0 4px $bpaswc-md-primary;
+		}
+
 		&:active {
 			transform: scale(0.92);
 		}
+	}
+
+	// The focus rule above wins over the selected-state rules for the same
+	// properties, which would erase the offset-ring selection indicator while
+	// a selected swatch has keyboard focus. Keep both signals visible.
+	.bpaswc-swatch-item--selected.bpaswc-swatch-item--style-ring:focus-visible {
+		outline: $bpaswc-selected-width solid $bpaswc-ring;
+		outline-offset: 4px;
 	}
 
 	.bpaswc-swatch-item--button {

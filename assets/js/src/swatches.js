@@ -160,7 +160,10 @@ const $ = require( 'jquery' );
 	 * @return {{any: boolean, values: Object<string, boolean>}} Availability.
 	 */
 	function resolveOptionAvailability( variations, attribute, chosen ) {
-		const result = { any: false, values: {} };
+		// `values` = buyable (exists, in stock, purchasable); `stock` = the
+		// variation exists and is flagged in stock, so an option can be
+		// crossed out instead of merely dimmed (D-019).
+		const result = { any: false, values: {}, stock: {} };
 
 		variations.forEach( function ( variation ) {
 			const attributes = variation && variation.attributes ? variation.attributes : {};
@@ -198,10 +201,12 @@ const $ = require( 'jquery' );
 			// "Any value" variations cover every option of this attribute.
 			if ( '' === value ) {
 				result.any = result.any || available;
+				result.anyStock = result.anyStock || variation.is_in_stock !== false;
 				return;
 			}
 
 			result.values[ value ] = result.values[ value ] === true || available;
+			result.stock[ value ] = result.stock[ value ] === true || variation.is_in_stock !== false;
 		} );
 
 		return result;
@@ -271,26 +276,18 @@ const $ = require( 'jquery' );
 	}
 
 	/**
-	 * Remember the server-rendered availability of each swatch.
+	 * Remember the server-rendered stock state of each swatch.
 	 *
 	 * The server marks swatches whose every variation is out of stock with
-	 * `--disabled` / `--out-of-stock`. WooCommerce's dropdown does *not*
-	 * disable those options, so mirroring the select state alone would clear
-	 * the classes again on page load. Snapshot the server state once and treat
-	 * it as a floor that the dropdown can only add to.
+	 * `--out-of-stock`. WooCommerce's dropdown does *not* disable those
+	 * options, so mirroring the select state alone would clear the class again
+	 * on page load. Snapshot the server state once and treat it as a floor.
 	 *
 	 * @param {jQuery} $swatches Swatch item(s) to snapshot.
 	 */
 	function captureAvailabilitySnapshot( $swatches ) {
 		$swatches.each( function () {
 			const $swatch = $( this );
-
-			if ( typeof $swatch.attr( 'data-bpaswc-static-disabled' ) === 'undefined' ) {
-				$swatch.attr(
-					'data-bpaswc-static-disabled',
-					$swatch.hasClass( 'bpaswc-swatch-item--disabled' ) ? '1' : '0'
-				);
-			}
 
 			if ( typeof $swatch.attr( 'data-bpaswc-static-oos' ) === 'undefined' ) {
 				$swatch.attr(
@@ -449,6 +446,53 @@ const $ = require( 'jquery' );
 	}
 
 	/**
+	 * Nudge a tooltip back inside the viewport when it would overflow.
+	 *
+	 * Cards in a narrow grid can be much narrower than the bubble's text
+	 * ("White / Black / Out of stock"). The bubble is centred on the swatch, so
+	 * the outermost swatches would push it past the page edge and create a
+	 * horizontal scrollbar while it is shown. The shift is written to a CSS
+	 * variable the transform reads, so the bubble still animates and the layout
+	 * box is untouched.
+	 *
+	 * @param {jQuery} $swatch Swatch element.
+	 */
+	function positionTooltip( $swatch ) {
+		const $tip = findTooltip( $swatch );
+		if ( ! $tip.length || $tip.hasClass( 'bpaswc-tooltip--sr' ) ) {
+			return;
+		}
+
+		// `offsetWidth` is the laid-out width, unaffected by the hidden state's
+		// `transform: scale(0)`.
+		const width = $tip[ 0 ].offsetWidth;
+		const node = $swatch[ 0 ];
+		if ( ! width || ! node ) {
+			return;
+		}
+
+		const rect = node.getBoundingClientRect();
+		const margin = 8;
+		const viewport = document.documentElement.clientWidth;
+		let shift = 0;
+
+		const left = rect.left + rect.width / 2 - width / 2;
+		const right = left + width;
+
+		if ( right > viewport - margin ) {
+			shift = viewport - margin - right;
+		} else if ( left < margin ) {
+			shift = margin - left;
+		}
+
+		if ( shift ) {
+			node.style.setProperty( '--bpaswc-tip-shift', shift + 'px' );
+		} else {
+			node.style.removeProperty( '--bpaswc-tip-shift' );
+		}
+	}
+
+	/**
 	 * Mirror variation availability onto the swatches of a group.
 	 *
 	 * Availability has two sources:
@@ -458,8 +502,10 @@ const $ = require( 'jquery' );
 	 *    enabled when the variation merely has no stock, so the payload is
 	 *    needed to dim combinations that exist but cannot be bought.
 	 *
-	 * Server-rendered disabled/out-of-stock state is never cleared: it is the
-	 * baseline captured on load (see `captureAvailabilitySnapshot()`).
+	 * Server-rendered out-of-stock state is never cleared: it is the baseline
+	 * captured on load (see `captureAvailabilitySnapshot()`). `--disabled` is
+	 * not snapshotted — it is derived from the dropdown on every pass, so the
+	 * visible state and `aria-disabled` share one source.
 	 *
 	 * @param {jQuery} $groups Swatch group(s) to refresh.
 	 */
@@ -528,19 +574,26 @@ const $ = require( 'jquery' );
 
 				captureAvailabilitySnapshot( $swatch );
 
-				const staticDisabled = '1' === $swatch.attr( 'data-bpaswc-static-disabled' );
 				const staticOos = '1' === $swatch.attr( 'data-bpaswc-static-oos' );
 				const available = isAvailable( value );
-				const disabled = staticDisabled || ! available;
 
-				// Unavailable swatches stay focusable so shoppers can inspect
-				// them (tooltip). A swatch WooCommerce still offers in the
-				// dropdown is *selectable* even when it is out of stock: the
-				// selection is delegated to WooCommerce, which then reports
-				// "out of stock" — that is the native dropdown's behaviour and
-				// what D-019 restores.
+				// One source of truth: the native dropdown decides whether an
+				// option can be chosen at all — WooCommerce removes combinations
+				// it does not offer. Only that drives `--disabled` and
+				// `aria-disabled`, so the visible state and the announced state
+				// can never disagree again (D-019).
 				const selectable =
 					Object.prototype.hasOwnProperty.call( offered, value ) && offered[ value ] === true;
+
+				// Stock is a separate axis: an option the dropdown still offers
+				// is selectable even when it is out of stock, and only that gets
+				// the cross-out line — never a combination that does not exist.
+				const oos =
+					staticOos ||
+					( resolved && ! resolved.any
+						? Object.prototype.hasOwnProperty.call( resolved.stock, value ) &&
+							resolved.stock[ value ] !== true
+						: false );
 
 				// The server already labelled genuinely out-of-stock options;
 				// only a combination resolved in the browser needs a reason.
@@ -549,13 +602,15 @@ const $ = require( 'jquery' );
 				if ( ! staticOos ) {
 					setTooltipReason(
 						$swatch,
-						available ? '' : String( ( data.i18n && data.i18n.unavailable ) || '' )
+						available && selectable
+							? ''
+							: String( ( data.i18n && data.i18n.unavailable ) || '' )
 					);
 				}
 
 				$swatch
-					.toggleClass( 'bpaswc-swatch-item--disabled', disabled )
-					.toggleClass( 'bpaswc-swatch-item--out-of-stock', staticOos )
+					.toggleClass( 'bpaswc-swatch-item--disabled', ! selectable )
+					.toggleClass( 'bpaswc-swatch-item--out-of-stock', oos )
 					.attr( 'aria-disabled', selectable ? null : 'true' )
 					.attr( 'tabindex', '0' );
 			} );
@@ -721,6 +776,23 @@ const $ = require( 'jquery' );
 			// keep `aria-disabled="true"` (D-019).
 			$( '.bpaswc-loop-swatches .bpaswc-swatch-item--disabled' ).attr( 'tabindex', '0' );
 
+			// Keep every tooltip inside the viewport. Cards are narrow, so a
+			// centred bubble on an edge swatch can overflow the page and add a
+			// horizontal scrollbar on a 375 px screen.
+			$( '.bpaswc-swatch-group' ).each( function () {
+				const $group = $( this );
+
+				$group.find( '.bpaswc-swatch-item' ).each( function () {
+					positionTooltip( $( this ) );
+				} );
+			} );
+
+			$( window ).on( 'resize.bpaswc', function () {
+				$( '.bpaswc-swatch-group' ).find( '.bpaswc-swatch-item' ).each( function () {
+					positionTooltip( $( this ) );
+				} );
+			} );
+
 			// Hide native WooCommerce controls for every rendered swatch group.
 			this.hideNativeElements();
 
@@ -797,28 +869,13 @@ const $ = require( 'jquery' );
 			const attribute = $group.data( 'attribute' );
 			const value = $swatch.data( 'value' );
 
-			// Unavailable swatches stay clickable for inspection (tooltip), but
-			// a value WooCommerce no longer offers — a combination that does
-			// not exist — must not be pushed into the native select. Loop /
-			// block instances have no native select at all, so only the
-			// single-product form can upgrade a disabled swatch to selectable.
+			// `--disabled` mirrors the native dropdown: the value is not
+			// offered, so pushing it into the select would be dropped without
+			// feedback. Explain it instead (D-019). Out-of-stock options keep
+			// this class off, so they stay selectable like the native dropdown.
 			if ( $swatch.hasClass( 'bpaswc-swatch-item--disabled' ) ) {
-				const $select = findNativeSelect( $group, String( attribute ) );
-
-				if ( ! $select.length ) {
-					return;
-				}
-
-				const offered = $select.find( 'option' ).filter( function () {
-					return String( this.value ) === String( value ) && ! this.disabled;
-				} );
-
-				if ( ! offered.length ) {
-					// Nothing can be selected, so explain it instead of acting
-					// like a broken control (D-019).
-					flashTooltip( $swatch );
-					return;
-				}
+				flashTooltip( $swatch );
+				return;
 			}
 
 			// Material Design 3 press feedback.
@@ -878,7 +935,7 @@ const $ = require( 'jquery' );
 				syncAvailability( $group );
 
 				const $first = $group
-					.find( '.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled)' )
+					.find( '.bpaswc-swatch-item:not(.bpaswc-swatch-item--disabled):not(.bpaswc-swatch-item--out-of-stock)' )
 					.first();
 
 				if ( $first.length ) {
@@ -920,7 +977,12 @@ const $ = require( 'jquery' );
 			if ( data.loopImageSwap ) {
 				const image = $swatch.data( 'image' );
 				if ( image ) {
-					this.swapImage( $swatch, String( image ) );
+					this.swapImage( $swatch, image, {
+						srcset: $swatch.attr( 'data-image-srcset' ) || '',
+						large: $swatch.attr( 'data-image-large' ) || '',
+						width: parseInt( $swatch.attr( 'data-image-width' ), 10 ) || 0,
+						height: parseInt( $swatch.attr( 'data-image-height' ), 10 ) || 0,
+					} );
 				}
 			}
 		},
@@ -932,18 +994,58 @@ const $ = require( 'jquery' );
 			}
 		},
 
-		swapImage: function ( $swatch, image ) {
+		swapImage: function ( $swatch, image, meta ) {
 			const $item = $swatch.closest( '.bpaswc-loop-swatches' ).closest( 'li.product, .product' );
-			const $img = $item.find( '.woocommerce-loop-product__link img, img.attachment-woocommerce_thumbnail' ).first();
+			// Classic themes: .woocommerce-loop-product__link img  or  img.attachment-woocommerce_thumbnail
+			// Block themes (wc-block-grid / Product Collection): .wc-block-grid__product-image img
+			//   or the wp-block-woocommerce-product-image wrapper used by the Product Collection block.
+			const $img = $item.find(
+				'.woocommerce-loop-product__link img,' +
+				' img.attachment-woocommerce_thumbnail,' +
+				' .wc-block-grid__product-image img,' +
+				' .wc-block-components-product-image img,' +
+				' .wp-block-woocommerce-product-image img'
+			).first();
 
 			if ( ! $img.length ) {
 				return;
 			}
 
-			// The variation payload provides one thumbnail URL. Remove responsive
-			// candidates so the browser does not replace that chosen image with the
-			// original product image from its existing srcset.
-			$img.attr( 'src', image ).removeAttr( 'srcset sizes' );
+			const opts = meta || {};
+			const node = $img[ 0 ];
+
+			// Keep the card's photo box exactly as it is. WooCommerce sizes it
+			// from the <img> width/height attributes (or the block's aspect
+			// ratio), so those attributes are left untouched and the swapped
+			// image is cropped by the theme's own `object-fit`. Only an image
+			// without any intrinsic box needs a measured ratio pinned, since
+			// its height would otherwise follow the new file.
+			if ( ! $img.attr( 'width' ) || ! $img.attr( 'height' ) ) {
+				const rect = node.getBoundingClientRect();
+				if ( rect.width > 0 && rect.height > 0 && ! node.style.aspectRatio ) {
+					node.style.aspectRatio = rect.width + ' / ' + rect.height;
+				}
+			}
+
+			// KEEP the responsive candidates. Dropping `srcset` left the card
+			// with a 400×400 crop at every viewport; with a srcset that covers
+			// the rendered width, the browser picks the sharpest candidate.
+			const large = opts.large ? String( opts.large ) : '';
+			const srcset = opts.srcset ? String( opts.srcset ) : '';
+
+			if ( srcset ) {
+				$img.attr( 'srcset', srcset );
+			} else {
+				// No candidates published for this attachment. An empty srcset
+				// would leave the browser picking from the *previous* candidates,
+				// so a single-entry set pins the swap.
+				$img.attr( 'srcset', String( image ) + ( opts.width > 0 ? ' ' + opts.width + 'w' : '' ) );
+			}
+
+			$img.attr( 'src', large || String( image ) );
+
+			// `sizes` is intentionally left as the theme set it: it describes
+			// the rendered slot, which has not changed.
 		},
 	};
 

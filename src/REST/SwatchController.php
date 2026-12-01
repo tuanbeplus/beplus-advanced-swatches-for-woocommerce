@@ -74,8 +74,9 @@ class SwatchController extends \WP_REST_Controller {
 		$product_id = absint( $request->get_param( 'product_id' ) );
 		$context    = (string) $request->get_param( 'context' );
 
-		$product = wc_get_product( $product_id );
-		if ( ! $product ) {
+		$product         = wc_get_product( $product_id );
+		$is_published    = $product && ! in_array( $product->get_status(), array( 'trash', 'draft', 'pending', 'auto-draft' ), true );
+		if ( ! $product || ! $is_published ) {
 			return new \WP_Error(
 				'bpaswc_invalid_product',
 				__( 'Product not found.', 'beplus-advanced-swatches-for-woocommerce' ),
