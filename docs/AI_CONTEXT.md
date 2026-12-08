@@ -6,7 +6,7 @@ Beplus Advanced Swatches for WooCommerce turns variable-product attribute dropdo
 
 ## Start here
 
-1. Read the root [`AGENTS.md`](../AGENTS.md) (rules, environment traps, current state). The full append-only history is in [`TASK_LOG.md`](TASK_LOG.md) — read it only when you need the background of a specific change.
+1. Read the root [`AGENTS.md`](../AGENTS.md) (rules, environment traps, current state). Its §3 rolling summary **is** the task history — the separate append-only log was removed, so do not look for one.
 2. Read [`PROJECT_RULES.md`](PROJECT_RULES.md) before editing.
 3. Use [`ARCHITECTURE.md`](ARCHITECTURE.md) to locate the responsible module.
 4. Check [`TODO.md`](TODO.md) before duplicating a known fix.
@@ -68,7 +68,7 @@ before a commit or release — see `.agents/skills/bpaswc-assets-build`.
 _Updated 2026-11-06._
 
 - **No audited issues are open.** The 2026-11-04 review (H1–H2, M1–M7, L1–L11) is fully
-  closed; see `AGENTS.md` §4 for the index and `TASK_LOG.md` for evidence. The later
+  closed; see `AGENTS.md` §4 for the index. The later
   work (block gallery, out-of-stock availability, cross-attribute dimming) is governed
   by `DECISIONS.md` D-014/D-015/D-016 — read those before touching variation behaviour.
 - `syncSelection()`, `syncAvailability()`, `captureAvailabilitySnapshot()` and
@@ -86,4 +86,4 @@ _Updated 2026-11-06._
 
 ## Documentation ownership
 
-These files are agent-facing project documentation. Update the relevant document when architecture, policy, decisions, or backlog changes. Append a factual completion entry to `TASK_LOG.md` after every task (and add one line to the rolling summary in `AGENTS.md` §3).
+These files are agent-facing project documentation. Update the relevant document when architecture, policy, decisions, or backlog changes. After every task add one line to the rolling summary in `AGENTS.md` §3 — that summary is the only task history the repository keeps.

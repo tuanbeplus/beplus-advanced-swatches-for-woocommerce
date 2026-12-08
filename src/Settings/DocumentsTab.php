@@ -771,7 +771,7 @@ class DocumentsTab {
 					<tr>
 						<td><code>swatch-item.php</code></td>
 						<td>Individual swatch button. Override this for fully custom swatch markup.</td>
-						<td><code>$term, $group, $type, $settings, $is_selected, $is_disabled, $attribute</code></td>
+						<td><code>$type, $term, $group, $settings, $is_selected, $is_disabled, $attribute, $renderer</code></td>
 					</tr>
 					<tr>
 						<td><code>tooltip.php</code></td>
@@ -799,21 +799,17 @@ class DocumentsTab {
 			?>
 			<p>Create <code>your-theme/beplus-advanced-swatches-for-woocommerce/swatch-item.php</code>:</p>
 			<pre><code>&lt;?php
-// $term, $group, $type, $settings, $is_selected, $is_disabled, $attribute
-// are available in scope (extracted by the template loader).
-$classes = array( 'my-swatch' );
-if ( $is_selected ) { $classes[] = 'my-swatch--active'; }
-if ( $is_disabled ) { $classes[] = 'my-swatch--unavailable'; }
+// $type, $term, $group, $settings, $is_selected, $is_disabled, $attribute, $renderer
+// are available in scope.
+$classes    = $renderer-&gt;build_classes( $term, $settings, $is_selected, $is_disabled, $term['shape'] );
+$tooltip_id = $renderer-&gt;tooltip_link( $term, $settings );
+$attributes = $renderer-&gt;build_attributes( $term, $attribute, $is_disabled, $is_selected, $tooltip_id );
 ?&gt;
-&lt;span class="&lt;?php echo esc_attr( implode( ' ', $classes ) ); ?&gt;"
-      data-attribute="&lt;?php echo esc_attr( $attribute ); ?&gt;"
-      data-value="&lt;?php echo esc_attr( $term['slug'] ); ?&gt;"
-      role="button" tabindex="0"
-      aria-label="&lt;?php echo esc_attr( $term['name'] ); ?&gt;"
-      aria-pressed="&lt;?php echo $is_selected ? 'true' : 'false'; ?&gt;"&gt;
+&lt;span class="&lt;?php echo esc_attr( implode( ' ', $classes ) ); ?&gt;"&lt;?php echo $attributes; ?&gt;&gt;
     &lt;?php echo esc_html( $term['name'] ); ?&gt;
+    &lt;?php echo $renderer-&gt;render_tooltip( $term, $settings, $tooltip_id ); ?&gt;
 &lt;/span&gt;</code></pre>
-			<p>The plugin's JS selects items via <code>[data-attribute]</code> and <code>[data-value]</code>, so those attributes are required for swatch clicks to sync with WooCommerce.</p>
+			<p>Always build the item through the renderer's helpers. They emit the classes, the ARIA state, the loop image-swap payload (<code>data-image</code>, <code>data-image-srcset</code>, …) and the <code>aria-describedby</code> tooltip link. Re-deriving them by hand is how an override silently loses click-to-swap. Copy the shipped <code>templates/swatch-item.php</code> as the starting point.</p>
 			<?php
 		} );
 

@@ -961,7 +961,9 @@ const $ = require( 'jquery' );
 
 	/**
 	 * Products → Attributes screen: keep the "Multi-Color Layout" row visible
-	 * only while the selected swatch type is Multi-Color.
+	 * only while the selected swatch type is Multi-Color, and hide the group
+	 * layout rows for the Select type (a dropdown group has nothing to arrange;
+	 * the data layer forces `inline` for it on the product page anyway).
 	 */
 	function initAttributeConfig() {
 		const $type = $( 'select[name="bpaswc_swatch_type"]' );
@@ -970,7 +972,9 @@ const $ = require( 'jquery' );
 		}
 
 		const sync = function () {
-			$( '.bpaswc-attr-layout-field' ).toggle( 'multicolor' === $type.val() );
+			const value = String( $type.val() );
+			$( '.bpaswc-attr-layout-field' ).toggle( 'multicolor' === value );
+			$( '.bpaswc-attr-grouplayout-field, .bpaswc-attr-gridcolumns-field' ).toggle( 'select' !== value );
 		};
 
 		$type.on( 'change', sync );

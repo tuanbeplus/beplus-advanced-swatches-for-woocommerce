@@ -14,6 +14,8 @@
  * @var array<string, mixed> $settings   Plugin settings.
  * @var string               $context    Render context (single|loop).
  * @var string               $size_style Optional inline size custom properties.
+ * @var string               $group_layout Resolved group layout (inline|grid).
+ * @var string               $layout_style Optional inline grid custom properties.
  *
  * @package BeplusAdvancedSwatchesForWoocommerce
  */
@@ -22,14 +24,21 @@ if ( ! defined( 'ABSPATH' ) ) {
  exit;
 }
 
+$group_layout = isset( $group_layout ) ? (string) $group_layout : 'inline';
+$layout_style = isset( $layout_style ) ? (string) $layout_style : '';
+
 $group_classes = array(
  'bpaswc-swatch-group',
  'bpaswc-swatch-group--' . sanitize_html_class( $type ),
  'bpaswc-swatch-group--' . sanitize_html_class( $context ),
 );
 
+if ( 'grid' === $group_layout ) {
+	$group_classes[] = 'bpaswc-swatch-group--grid';
+}
+
 $size_style = isset( $size_style ) ? (string) $size_style : '';
-$style_attr = '' !== $size_style ? ' style="' . esc_attr( $size_style ) . '"' : '';
+$style_attr = '' !== ( $size_style . $layout_style ) ? ' style="' . esc_attr( $size_style . $layout_style ) . '"' : '';
 
 // Give the group an accessible name: prefer the rendered label element, else
 // the plain label text, else nothing (the group stays unnamed).

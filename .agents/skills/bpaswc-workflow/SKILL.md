@@ -1,6 +1,6 @@
 ---
 name: Beplus Swatches — Working Rules
-description: Use when starting any task in the beplus-advanced-swatches-for-woocommerce plugin (fix, feature, review, refactor) and before building, committing or reporting back. Enforces the repository's mandatory workflow from AGENTS.md — read it first, never build/commit/push unless asked, keep the dev watcher running, append the task log to docs/TASK_LOG.md, and keep the docs in sync.
+description: Use when starting any task in the beplus-advanced-swatches-for-woocommerce plugin (fix, feature, review, refactor) and before building, committing or reporting back. Enforces the repository's mandatory workflow from AGENTS.md — read it first, never build/commit/push unless asked, keep the dev watcher running, add the one-line summary to AGENTS.md §3 (the only task history), and keep the docs in sync.
 ---
 
 # Working rules
@@ -42,9 +42,9 @@ before anything is committed or released.
 
 1. Run the relevant checks (see `bpaswc-verify`): `php -l` on changed PHP,
    ESLint and Stylelint on changed JS/SCSS.
-2. Append a **new dated entry at the bottom** of `docs/TASK_LOG.md` using the
-   template in `AGENTS.md` §2, then add a one-line summary to `AGENTS.md` §3.
-   Never rewrite or delete old entries. State
+2. Add a **new line at the top** of the rolling summary in `AGENTS.md` §3 using
+   the format in §2, and drop the oldest line when the section gets too long.
+   That summary is the only task history — there is no separate log file. State
    what changed, why, how it was verified, and the follow-ups. Say explicitly
    whether compiled assets changed and in which mode (dev watch vs production
    build).
@@ -68,7 +68,7 @@ before anything is committed or released.
 ## 5. Useful entry points
 
 - Rules, environment traps and current state: `AGENTS.md`.
-- Full task history (read only when needed): `docs/TASK_LOG.md`.
+- Task history: the rolling summary in `AGENTS.md` §3 (no separate log file).
 
 ## Context discipline
 

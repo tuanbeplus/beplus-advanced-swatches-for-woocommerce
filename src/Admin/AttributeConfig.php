@@ -24,6 +24,34 @@ class AttributeConfig extends AbstractModule {
 	public const OPT_ATTR_SIZE_HEIGHT_PREFIX = 'bpaswc_attr_size_height_';
 	public const OPT_ATTR_LOOP_PREFIX   = 'bpaswc_attr_loop_';
 	public const OPT_ATTR_LAYOUT_PREFIX = 'bpaswc_attr_layout_';
+	public const OPT_ATTR_GROUP_LAYOUT_PREFIX = 'bpaswc_attr_group_layout_';
+	public const OPT_ATTR_GRID_COLUMNS_PREFIX = 'bpaswc_attr_grid_columns_';
+
+	/**
+	 * Allowed group layouts keyed by slug with a translated label.
+	 *
+	 * `inline` is the historical flex-wrap row; `grid` lines the options up in
+	 * equal columns. Shared by the attribute screen and the settings page.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function group_layouts(): array {
+		return array(
+			'inline' => __( 'Inline Row (wrap)', 'beplus-advanced-swatches-for-woocommerce' ),
+			'grid'   => __( 'Grid (aligned columns)', 'beplus-advanced-swatches-for-woocommerce' ),
+		);
+	}
+
+	/**
+	 * Normalise a group layout slug.
+	 *
+	 * @param string $layout Raw layout slug.
+	 * @return string
+	 */
+	public static function normalize_group_layout( string $layout ): string {
+		$layout = sanitize_key( $layout );
+		return array_key_exists( $layout, self::group_layouts() ) ? $layout : 'inline';
+	}
 
 	/**
 	 * Register hooks.
@@ -80,6 +108,23 @@ class AttributeConfig extends AbstractModule {
 			<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 		</div>
 
+		<div class="form-field bpaswc-attr-field bpaswc-attr-grouplayout-field">
+			<label for="bpaswc-swatch-group-layout"><?php echo esc_html__( 'Swatch Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<select name="bpaswc_swatch_group_layout" id="bpaswc-swatch-group-layout">
+				<option value="default"><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+				<?php foreach ( self::group_layouts() as $group_layout_slug => $group_layout_label ) : ?>
+					<option value="<?php echo esc_attr( $group_layout_slug ); ?>"><?php echo esc_html( $group_layout_label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<p class="description"><?php echo esc_html__( 'How this attribute\'s swatches are arranged. Grid tiles fill their column, so the column count decides the tile size. Applies to the product page and the product loop.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+
+		<div class="form-field bpaswc-attr-field bpaswc-attr-gridcolumns-field">
+			<label for="bpaswc-swatch-grid-columns"><?php echo esc_html__( 'Grid Columns', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			<input type="number" name="bpaswc_swatch_grid_columns" id="bpaswc-swatch-grid-columns" value="" min="2" max="10" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+			<p class="description"><?php echo esc_html__( 'Columns per grid row (2–10). Leave empty to inherit the global value. Only used when the layout is Grid.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+		</div>
+
 		<div class="form-field bpaswc-attr-field">
 			<label><?php echo esc_html__( 'Swatch Size (Width × Height)', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
 			<div class="bpaswc-dimension-group">
@@ -118,6 +163,8 @@ class AttributeConfig extends AbstractModule {
 		$current_height = absint( get_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id, 0 ) );
 		$current_layout = (string) get_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id, ColorPattern::DEFAULT_LAYOUT );
 		$loop_visible  = 'no' !== get_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, 'yes' );
+		$current_group_layout  = (string) get_option( self::OPT_ATTR_GROUP_LAYOUT_PREFIX . $attr_id, 'default' );
+		$current_grid_columns  = absint( get_option( self::OPT_ATTR_GRID_COLUMNS_PREFIX . $attr_id, 0 ) );
 
 		wp_nonce_field( 'bpaswc_save_attribute_config', 'bpaswc_attr_config_nonce' );
 		?>
@@ -150,6 +197,31 @@ class AttributeConfig extends AbstractModule {
 					<option value="rounded" <?php selected( 'rounded', $current_shape ); ?>><?php echo esc_html__( 'Rounded Corner', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 				</select>
 				<p class="description"><?php echo esc_html__( 'Override shape for this specific attribute.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+
+		<tr class="form-field bpaswc-attr-field bpaswc-attr-grouplayout-field">
+			<th scope="row">
+				<label for="bpaswc-swatch-group-layout"><?php echo esc_html__( 'Swatch Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<select name="bpaswc_swatch_group_layout" id="bpaswc-swatch-group-layout">
+					<option value="default" <?php selected( 'default', $current_group_layout ); ?>><?php echo esc_html__( 'Global Default (from Settings)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+					<?php foreach ( self::group_layouts() as $group_layout_slug => $group_layout_label ) : ?>
+						<option value="<?php echo esc_attr( $group_layout_slug ); ?>" <?php selected( $group_layout_slug, $current_group_layout ); ?>><?php echo esc_html( $group_layout_label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<p class="description"><?php echo esc_html__( 'How this attribute\'s swatches are arranged. Grid tiles fill their column, so the column count decides the tile size. Applies to the product page and the product loop.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+			</td>
+		</tr>
+
+		<tr class="form-field bpaswc-attr-field bpaswc-attr-gridcolumns-field">
+			<th scope="row">
+				<label for="bpaswc-swatch-grid-columns"><?php echo esc_html__( 'Grid Columns', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+			</th>
+			<td>
+				<input type="number" name="bpaswc_swatch_grid_columns" id="bpaswc-swatch-grid-columns" value="<?php echo esc_attr( $current_grid_columns > 0 ? (string) $current_grid_columns : '' ); ?>" min="2" max="10" step="1" class="small-text" placeholder="<?php echo esc_attr__( 'Inherit', 'beplus-advanced-swatches-for-woocommerce' ); ?>">
+				<p class="description"><?php echo esc_html__( 'Columns per grid row (2–10). Leave empty to inherit the global value. Only used when the layout is Grid.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 			</td>
 		</tr>
 
@@ -246,6 +318,19 @@ class AttributeConfig extends AbstractModule {
 			delete_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id );
 		}
 
+		// Group layout override ('default' inherits the global `group_layout`).
+		$valid_group_layouts = array( 'default', 'inline', 'grid' );
+		$group_layout        = isset( $_POST['bpaswc_swatch_group_layout'] ) ? sanitize_key( wp_unslash( $_POST['bpaswc_swatch_group_layout'] ) ) : 'default';
+		update_option( self::OPT_ATTR_GROUP_LAYOUT_PREFIX . $attr_id, in_array( $group_layout, $valid_group_layouts, true ) ? $group_layout : 'default' );
+
+		// Grid columns override (0/empty = inherit the global `grid_columns`).
+		$grid_columns = isset( $_POST['bpaswc_swatch_grid_columns'] ) ? absint( wp_unslash( $_POST['bpaswc_swatch_grid_columns'] ) ) : 0;
+		if ( $grid_columns >= 2 ) {
+			update_option( self::OPT_ATTR_GRID_COLUMNS_PREFIX . $attr_id, min( 10, $grid_columns ) );
+		} else {
+			delete_option( self::OPT_ATTR_GRID_COLUMNS_PREFIX . $attr_id );
+		}
+
 		// Loop visibility: checked = "yes", unchecked = "no" (default "yes").
 		$loop_visible = isset( $_POST['bpaswc_attr_loop'] ) ? 'yes' : 'no';
 		update_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id, $loop_visible );
@@ -266,6 +351,8 @@ class AttributeConfig extends AbstractModule {
 		delete_option( self::OPT_ATTR_SIZE_HEIGHT_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_LOOP_PREFIX . $attr_id );
 		delete_option( self::OPT_ATTR_LAYOUT_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_GROUP_LAYOUT_PREFIX . $attr_id );
+		delete_option( self::OPT_ATTR_GRID_COLUMNS_PREFIX . $attr_id );
 	}
 
 	/**
@@ -297,6 +384,31 @@ class AttributeConfig extends AbstractModule {
 		 * @param string $taxonomy Taxonomy name (or '' for custom attributes).
 		 */
 		return (bool) apply_filters( HookManager::FILTER_ATTR_LOOP_VISIBLE, $visible, $taxonomy );
+	}
+
+	/**
+	 * Resolve the attribute ID for a taxonomy name, memoised per request.
+	 *
+	 * `wc_attribute_taxonomy_id_by_name()` issues a DB query, and the group
+	 * layout / grid column getters below run once per group per product — which
+	 * is once per card on a shop page. Cache the lookup so a loop page with many
+	 * products sharing a taxonomy does not repeat it (same spirit as M7).
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color'), or '' for custom attributes.
+	 * @return int Attribute ID (0 when the taxonomy is unknown or custom).
+	 */
+	private static function resolve_attribute_id( string $taxonomy ): int {
+		static $cache = array();
+
+		if ( '' === $taxonomy || ! function_exists( 'wc_attribute_taxonomy_id_by_name' ) ) {
+			return 0;
+		}
+
+		if ( ! array_key_exists( $taxonomy, $cache ) ) {
+			$cache[ $taxonomy ] = (int) wc_attribute_taxonomy_id_by_name( str_replace( 'pa_', '', $taxonomy ) );
+		}
+
+		return $cache[ $taxonomy ];
 	}
 
 	/**
@@ -396,5 +508,54 @@ class AttributeConfig extends AbstractModule {
 		return ColorPattern::normalize_layout(
 			(string) beplus_advanced_swatches_for_woocommerce_get_setting( 'multicolor_layout', ColorPattern::DEFAULT_LAYOUT )
 		);
+	}
+
+	/**
+	 * Get the group layout for a taxonomy.
+	 *
+	 * The attribute-level option wins when it is not `default`, then the global
+	 * `group_layout` setting, then `inline` (the historical flex-wrap row).
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color').
+	 * @return string Layout slug (inline|grid).
+	 */
+	public static function get_group_layout_for_taxonomy( string $taxonomy ): string {
+		$attr_id = self::resolve_attribute_id( $taxonomy );
+
+		if ( $attr_id > 0 ) {
+			$layout = (string) get_option( self::OPT_ATTR_GROUP_LAYOUT_PREFIX . $attr_id, 'default' );
+			if ( 'default' !== $layout && '' !== $layout ) {
+				return self::normalize_group_layout( $layout );
+			}
+		}
+
+		return self::normalize_group_layout(
+			(string) beplus_advanced_swatches_for_woocommerce_get_setting( 'group_layout', 'inline' )
+		);
+	}
+
+	/**
+	 * Get the grid column count for a taxonomy.
+	 *
+	 * The attribute-level option wins when it is set, then the global
+	 * `grid_columns` setting, then 4. Always clamped to 2–10.
+	 *
+	 * @param string $taxonomy Full taxonomy name (e.g. 'pa_color').
+	 * @return int Column count.
+	 */
+	public static function get_grid_columns_for_taxonomy( string $taxonomy ): int {
+		$attr_id = self::resolve_attribute_id( $taxonomy );
+
+		$columns = 0;
+
+		if ( $attr_id > 0 ) {
+			$columns = absint( get_option( self::OPT_ATTR_GRID_COLUMNS_PREFIX . $attr_id, 0 ) );
+		}
+
+		if ( $columns < 2 ) {
+			$columns = absint( beplus_advanced_swatches_for_woocommerce_get_setting( 'grid_columns', 4 ) );
+		}
+
+		return min( 10, max( 2, $columns ) );
 	}
 }

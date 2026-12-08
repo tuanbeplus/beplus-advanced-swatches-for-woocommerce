@@ -100,10 +100,11 @@ groups remain readable as a set.
       Green Camo). The server rendered `--disabled` + `--out-of-stock`, but the
       front-end `syncAvailability()` rebuilt state from WooCommerce's `<select>`,
       which does **not** disable out-of-stock options, so the classes were stripped
-      and `autoSelectFirst()` picked the out-of-stock option. Server state is now
-      snapshotted (`data-bpaswc-static-disabled` / `-static-oos`) and treated as a
-      floor; the dropdown can only add disabled state. Also completed the style
-      matrix. See `DECISIONS.md` D-015.
+      and `autoSelectFirst()` picked the out-of-stock option. Server stock state is now
+      snapshotted (`data-bpaswc-static-oos`) and treated as a floor; selectability
+      (`--disabled`) is derived from the dropdown on every pass. Also completed the
+      style matrix. See `DECISIONS.md` D-015 and D-024 (which supersedes the old
+      `data-bpaswc-static-disabled` pair).
 
 ### 2026-11-04 (gallery + term screen)
 

@@ -34,7 +34,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param string               $shape Shape slug.
 	 * @return array<int, string>
 	 */
-	protected function build_classes( array $term_data, array $settings, bool $is_selected, bool $is_disabled, string $shape ): array {
+	public function build_classes( array $term_data, array $settings, bool $is_selected, bool $is_disabled, string $shape ): array {
 		$classes = array(
 			'bpaswc-swatch-item',
 			'bpaswc-swatch-item--' . $this->get_type(),
@@ -77,7 +77,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 *                                          information beyond the accessible name.
 	 * @return string
 	 */
-	protected function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $describedby = '' ): string {
+	public function build_attributes( array $term_data, string $attribute, bool $is_disabled, bool $is_selected = false, string $describedby = '' ): string {
 		$attributes = array(
 			'role'           => 'button',
 			'tabindex'       => $is_disabled ? '-1' : '0',
@@ -141,7 +141,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param array<string, mixed> $term_data Term data.
 	 * @return string
 	 */
-	protected function accessible_name( array $term_data ): string {
+	public function accessible_name( array $term_data ): string {
 		if ( 'button' === $this->get_type() ) {
 			$label = isset( $term_data['label'] ) ? trim( (string) $term_data['label'] ) : '';
 			if ( '' !== $label ) {
@@ -169,7 +169,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param array<string, mixed> $term_data Term data.
 	 * @return string
 	 */
-	protected function tooltip_text( array $term_data ): string {
+	public function tooltip_text( array $term_data ): string {
 		$text = ! empty( $term_data['tooltip'] ) ? trim( (string) $term_data['tooltip'] ) : $this->accessible_name( $term_data );
 
 		if ( empty( $term_data['disabled'] ) ) {
@@ -197,7 +197,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 * @param array<string, mixed> $settings  Settings.
 	 * @return string
 	 */
-	protected function tooltip_link( array $term_data, array $settings ): string {
+	public function tooltip_link( array $term_data, array $settings ): string {
 		$text = $this->tooltip_text( $term_data );
 		if ( '' === $text || $text === $this->accessible_name( $term_data ) ) {
 			return '';
@@ -219,7 +219,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 *
 	 * @return string
 	 */
-	protected function render_state_layer(): string {
+	public function render_state_layer(): string {
 		return '<span class="bpaswc-swatch-item__state" aria-hidden="true"></span>';
 	}
 
@@ -232,7 +232,7 @@ abstract class AbstractSwatchType implements SwatchTypeInterface {
 	 *                                 via aria-describedby, else ''.
 	 * @return string
 	 */
-	protected function render_tooltip( array $term_data, array $settings, string $id = '' ): string {
+	public function render_tooltip( array $term_data, array $settings, string $id = '' ): string {
 		$term_data['tooltip'] = $this->tooltip_text( $term_data );
 
 		return Tooltip::render( $term_data, $settings, $id );

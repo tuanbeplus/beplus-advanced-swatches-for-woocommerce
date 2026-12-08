@@ -328,6 +328,15 @@ class SwatchDataProvider extends AbstractModule {
 		$layout   = $this->resolve_multicolor_layout( $taxonomy );
 		$label    = wc_attribute_label( $attribute_name );
 
+		// How the group's items are arranged (flex-wrap row vs. grid columns).
+		// A `select` group on the product page renders one dropdown control, so
+		// there is nothing to arrange — but in the loop the same group renders
+		// as button swatches, which can be gridded like any other type.
+		$group_layout = 'select' === $type && 'single' === $context
+			? 'inline'
+			: $this->resolve_group_layout( $taxonomy );
+		$grid_columns = $this->resolve_grid_columns( $taxonomy );
+
 		$terms = array();
 		if ( '' !== $taxonomy ) {
 			// Prime the term + termmeta object caches for this group's options
@@ -364,6 +373,8 @@ class SwatchDataProvider extends AbstractModule {
 			'shape'         => $shape,
 			'size_width'    => absint( $size['width'] ),
 			'size_height'   => absint( $size['height'] ),
+			'group_layout'  => $group_layout,
+			'grid_columns'  => absint( $grid_columns ),
 			'terms'         => $terms,
 		);
 
@@ -896,5 +907,45 @@ class SwatchDataProvider extends AbstractModule {
 		}
 
 		return beplus_advanced_swatches_for_woocommerce_get_swatch_shape();
+	}
+
+	/**
+	 * Resolve how one attribute's swatches are arranged.
+	 *
+	 * `inline` keeps the historical flex-wrap row; `grid` lines the options up
+	 * in equal columns. The attribute-level option wins, then the global
+	 * `group_layout` setting, then `inline`. Applies to the product page and to
+	 * the product loop — the loop only differs in tile size, not in arrangement.
+	 *
+	 * @param string $taxonomy Taxonomy name (or empty for custom attributes).
+	 * @return string Layout slug (inline|grid).
+	 */
+	private function resolve_group_layout( string $taxonomy ): string {
+		if ( '' !== $taxonomy ) {
+			return AttributeConfig::get_group_layout_for_taxonomy( $taxonomy );
+		}
+
+		return AttributeConfig::normalize_group_layout(
+			(string) beplus_advanced_swatches_for_woocommerce_get_setting( 'group_layout', 'inline' )
+		);
+	}
+
+	/**
+	 * Resolve the grid column count for an attribute's swatches.
+	 *
+	 * Only meaningful when the group layout is `grid`. The attribute-level
+	 * option wins, then the global `grid_columns` setting, then 4.
+	 *
+	 * @param string $taxonomy Taxonomy name (or empty for custom attributes).
+	 * @return int Column count (2–10).
+	 */
+	private function resolve_grid_columns( string $taxonomy ): int {
+		if ( '' !== $taxonomy ) {
+			return AttributeConfig::get_grid_columns_for_taxonomy( $taxonomy );
+		}
+
+		$columns = absint( beplus_advanced_swatches_for_woocommerce_get_setting( 'grid_columns', 4 ) );
+
+		return min( 10, max( 2, $columns ) );
 	}
 }

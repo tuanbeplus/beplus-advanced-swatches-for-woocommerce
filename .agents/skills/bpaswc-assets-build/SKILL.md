@@ -112,4 +112,4 @@ excluded, while the compiled CSS/JS and `*.asset.php` ship. Do not add
 2. Lint the files you touched; run `php -l` on changed PHP.
 3. Confirm whether compiled assets currently hold **dev** or **production**
    output, and state it.
-4. Record the build state in the `AGENTS.md` task-log entry.
+4. Record the build state in the `AGENTS.md` §3 summary line.

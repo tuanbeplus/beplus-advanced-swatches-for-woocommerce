@@ -46,4 +46,5 @@ commands there if the npm scripts fail.
 - Keep changes narrowly scoped; preserve public filters, actions, template data and
   settings unless a migration is included.
 - List source and generated files separately in the summary.
-- Update `docs/` and the relevant skill, then append a task entry to `TASK_LOG.md` and add a one-line summary to `AGENTS.md` §3.
+- Update `docs/` and the relevant skill, then add a one-line summary to `AGENTS.md`
+  §3 (the rolling summary is the only task history — there is no separate log file).

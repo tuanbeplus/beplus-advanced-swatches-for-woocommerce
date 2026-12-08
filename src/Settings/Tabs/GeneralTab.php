@@ -35,6 +35,8 @@ class GeneralTab {
 		$height        = absint( $settings['swatch_height'] ?? 36 );
 		$shape         = $settings['swatch_shape'] ?? 'round';
 		$border_radius = absint( $settings['swatch_border_radius'] ?? 5 );
+		$group_layout  = isset( $settings['group_layout'] ) ? (string) $settings['group_layout'] : 'inline';
+		$grid_columns  = absint( $settings['grid_columns'] ?? 4 );
 		?>
 		<div class="bpaswc-settings__card">
 			<div class="bpaswc-settings__card-header">
@@ -57,6 +59,27 @@ class GeneralTab {
 								<option value="button" <?php selected( 'button', $default_type ); ?>><?php echo esc_html__( 'Button / Label', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
 							</select>
 							<p class="description"><?php echo esc_html__( 'Used when an individual attribute does not have an explicit swatch type set.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						</td>
+					</tr>
+					<tr class="bpaswc-grouplayout-field">
+						<th scope="row">
+							<label for="bpaswc-group-layout"><?php echo esc_html__( 'Swatch Layout', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+						</th>
+						<td>
+							<select id="bpaswc-group-layout" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[group_layout]">
+								<option value="inline" <?php selected( 'inline', $group_layout ); ?>><?php echo esc_html__( 'Inline Row (wrap)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+								<option value="grid" <?php selected( 'grid', $group_layout ); ?>><?php echo esc_html__( 'Grid (aligned columns)', 'beplus-advanced-swatches-for-woocommerce' ); ?></option>
+							</select>
+							<p class="description"><?php echo esc_html__( 'How one attribute\'s swatches are arranged on the product page and in the loop. Grid tiles fill their column, so the column count decides the tile size.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
+						</td>
+					</tr>
+					<tr class="bpaswc-gridcolumns-field">
+						<th scope="row">
+							<label for="bpaswc-grid-columns"><?php echo esc_html__( 'Grid Columns', 'beplus-advanced-swatches-for-woocommerce' ); ?></label>
+						</th>
+						<td>
+							<input type="number" id="bpaswc-grid-columns" name="<?php echo esc_attr( SettingsRegistry::OPTION_KEY ); ?>[grid_columns]" value="<?php echo esc_attr( (string) $grid_columns ); ?>" min="2" max="10" step="1" class="small-text">
+							<p class="description"><?php echo esc_html__( 'Columns per grid row (2–10). Narrow screens drop to at most 3 columns. Only used when the layout above is Grid.', 'beplus-advanced-swatches-for-woocommerce' ); ?></p>
 						</td>
 					</tr>
 					<tr>

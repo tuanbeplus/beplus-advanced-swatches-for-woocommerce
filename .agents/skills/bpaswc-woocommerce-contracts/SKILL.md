@@ -43,26 +43,31 @@ works and `window.bpaswcSwatches.init()` is idempotent.
 
 Never collapse these into one source.
 
-1. **Server snapshot (authoritative, never cleared).**
+1. **Server stock snapshot (authoritative floor, never cleared).**
    `SwatchDataProvider::build_variation_index()` marks an option `in_stock` when a
    variation with that value is `is_in_stock() && is_purchasable()`;
    `get_option_availability()` sets `disabled` when no in-stock variation covers the
-   option (and there is no "any value" in-stock variation). Renders `--disabled` +
-   `--out-of-stock`. `captureAvailabilitySnapshot()` stores it once per swatch as
-   `data-bpaswc-static-disabled` / `-static-oos`. **The browser may add disabled
-   state but must never remove these.**
+   option (and there is no "any value" in-stock variation). Renders
+   `--disabled` + `--out-of-stock` + `aria-disabled` server-side.
+   `captureAvailabilitySnapshot()` stores the **stock** part once per swatch as
+   `data-bpaswc-static-oos`. **There is no `data-bpaswc-static-disabled`:**
+   selectability is re-derived from the dropdown on every pass (D-024), so the
+   snapshot is a floor for the cross-out line only.
 2. **WooCommerce's dropdown.** On each change WooCommerce *removes* `<option>` nodes
    that cannot combine, so a missing value is unavailable. It does **not** disable
    options whose variation merely has no stock — this source cannot express stock.
+   `syncAvailability()` derives `--disabled` and `aria-disabled` from **this** source
+   alone, which keeps the dim look and the announced state in sync.
 3. **The variation payload.** `data-product_variations` (also cached by jQuery
    `data('product_variations')`). `resolveOptionAvailability()` matches on the
    *other* groups' current values with WooCommerce's rules: other attributes
    constrain, an unselected attribute is ignored, an empty variation value means
    "any", and the variation must have `is_in_stock`, `is_purchasable`,
-   `variation_is_active`.
+   `variation_is_active`. Its only output class is `--out-of-stock` for a resolved
+   combination.
 
 Combination-unavailable → `--disabled` only (**dim, no cross**). Genuinely out of
-stock → `--out-of-stock` + the configured style. See D-015/D-016/D-019.
+stock → `--out-of-stock` + the configured style. See D-015/D-016/D-019/D-024.
 
 Known limitation: the payload is cached per form; refresh it if variations change
 without a reload.

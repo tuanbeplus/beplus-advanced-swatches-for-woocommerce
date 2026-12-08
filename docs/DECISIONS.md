@@ -135,7 +135,12 @@ This document records implementation decisions that future maintainers should pr
 
 **Why:** WooCommerce's variation script does **not** disable an `<option>` for a variation that is out of stock — it leaves it selectable. Mirroring the dropdown state alone therefore removed the server-rendered classes on page load, so out-of-stock swatches looked identical to purchasable ones (and `autoSelectFirst()` happily preselected the out-of-stock option, landing the page on "Out of stock"). The dropdown's `disabled` flags only describe combination-level unavailability, which is a different (dynamic) thing.
 
-**Consequence:** Do not "reset" classes from the native select without consulting the snapshot. If a future feature needs to re-enable a swatch after an AJAX stock change, update the snapshot at the same time (and add an explicit refresh path). This is only half of the availability model: cross-attribute (combination) availability is resolved on the client — see **D-016**. The four "Out of stock" styles (`cross`, `blur`, `hide`, `none`) are all driven by the same class: the stylesheet draws the default cross line, and `StylingModule::get_css()` suppresses it for `blur` / `none` (dim-only / normal appearance) and hides the swatch for `hide`. The `blur` key is a legacy name: the blur filter was removed on purpose (see the 2026-11-05 task-log entry) and the style is now dim-only, so do not reintroduce `filter: blur()`.
+**Consequence:** Do not "reset" classes from the native select without consulting the snapshot. If a future feature needs to re-enable a swatch after an AJAX stock change, update the snapshot at the same time (and add an explicit refresh path). This is only half of the availability model: cross-attribute (combination) availability is resolved on the client — see **D-016**. The four "Out of stock" styles (`cross`, `blur`, `hide`, `none`) are all driven by the same class: the stylesheet draws the default cross line, and `StylingModule::get_css()` suppresses it for `blur` / `none` (dim-only / normal appearance) and hides the swatch for `hide`. The `blur` key is a legacy name: the blur filter was removed on purpose (D-015) and the style is now dim-only, so do not reintroduce `filter: blur()`.
+
+> **Superseded in part by D-024:** the snapshot is now stock-only
+> (`data-bpaswc-static-oos`). `--disabled` is derived from the native dropdown on
+> every pass; `data-bpaswc-static-disabled` no longer exists. D-015's "server decides
+> out-of-stock" rule stands.
 
 ## D-016 — Cross-attribute availability is resolved on the client from the variation payload
 
@@ -317,3 +322,98 @@ per-product data on it — asking a custom attribute to "override" itself is mea
 Unchecking must never delete data: the meta keeps the values so re-checking restores
 them. Any new per-attribute setting must be read through `get_attribute_config()` so it
 is disabled consistently.
+
+## D-024 — Swatch state has one source per axis; the server snapshot covers stock only
+
+**Status:** Active  
+**Decision:** `--disabled` and `--out-of-stock` are driven by **different**
+signals, and neither is snapshotted as a boolean pair:
+
+- `--disabled` + `aria-disabled` come from the native `<select>` alone. An option
+  the dropdown still offers is selectable; an option WooCommerce pruned is not.
+  `syncAvailability()` recomputes this on every pass, so the dim state, the
+  `cursor` and the announced state can never disagree.
+- `--out-of-stock` + the strike-through come from the server snapshot
+  (`data-bpaswc-static-oos`, captured once by `captureAvailabilitySnapshot()`),
+  plus a client-side addition when `resolveOptionAvailability()` finds no buyable
+  variation for a combination.
+- The old `data-bpaswc-static-disabled` attribute is **removed**. It duplicated the
+  dropdown signal and could drift from it (product 1419's ghost `pa_material`
+  option looked clickable but announced disabled).
+
+**Why:** Deriving disabled state from a snapshot meant two writers for one class.
+Deriving it from the dropdown means the visible affordance and `aria-disabled` are
+always produced from the same read, which is what D-019 asks for.
+
+**Consequence:** Do not reintroduce a disabled snapshot, and do not derive
+`--out-of-stock` from the dropdown (WooCommerce leaves out-of-stock options
+enabled). Stock stays a server/`variation data` decision; selectability stays a
+dropdown decision. Out-of-stock styling is still governed by D-015/D-019.
+
+## D-025 — Theme `swatch-item.php` overrides reuse the type renderer's helpers
+
+**Status:** Active  
+**Decision:** `AbstractSwatchType::build_classes()`, `build_attributes()`,
+`accessible_name()`, `tooltip_text()`, `tooltip_link()`, `render_state_layer()` and
+`render_tooltip()` are **public**, and `SwatchRenderer::render_item()` passes its
+resolved `$renderer` into a theme's `swatch-item.php` override. The shipped template
+calls those helpers instead of re-deriving markup.
+
+**Why:** The template had drifted twice: it was missing the loop image-swap payload
+(`data-image`, `data-image-srcset`, `data-image-large`, `data-image-width/height`)
+added in the 2026-12-01 fix, and it never emitted `aria-describedby` for an
+informative tooltip. A theme override therefore silently broke click-to-swap and
+screen-reader tooltips. `apply_size_style()` exists for the same reason (a third
+drift, fixed earlier).
+
+**Consequence:** New item markup belongs in the type renderer. A theme override may
+restyle or restructure freely but must keep using `build_attributes()` (and the other
+helpers) so the payload, ARIA state and availability classes cannot diverge. Do not
+demote the helpers to `protected` again without giving the template an equivalent
+entry point.
+
+## D-026 — Group layout is a per-attribute choice; grid changes the arrangement, never the tile size
+
+**Status:** Active  
+**Decision:** One attribute's swatches are arranged either `inline` (the
+historical flex-wrap row) or `grid` (aligned columns). The choice resolves
+**attribute option → global `group_layout` setting → `inline`** and applies to the
+product page *and* the product loop. Grid **only decides the arrangement**: the
+tile size keeps coming from the usual size settings (per product → per attribute →
+global, and the loop size inside cards), exactly as in the inline row. The column
+count resolves `bpaswc_attr_grid_columns_<id>` → global `grid_columns` → 4,
+clamped 2–10, and is emitted per group as inline `--bpaswc-grid-cols` /
+`--bpaswc-grid-cols-mobile` (narrow screens cap at 3 columns) rather than being
+computed in a media query. Grid tiles get `max-width: 100%` so a tile wider than
+its column cannot overlap the neighbouring one.
+
+**Why:** The items container was a single flex-wrap row with no way to line
+options up in columns, which is the layout catalogue-style product pages need
+(e.g. a "desktop color options" grid). Reusing the existing *Multi-Color Layout*
+key was not an option: that setting describes the pattern painted on a single chip,
+and overloading it would make one select control mean two different things.
+
+**Revised after the first rollout:** the initial implementation also forced
+`width:100%; height:auto; aspect-ratio:1/1` on grid tiles so the column count
+decided the tile size. That silently disabled every width/height setting in grid
+mode, and the derived height collapsed or exploded in theme/builder contexts
+(report: loop swatches disappearing, product-level sizes ignored). Size now always
+wins; to reproduce the big-tile catalogue look, raise the size setting.
+
+**Consequence:**
+- Grid is opt-in per attribute; `inline` stays the default, so no existing page
+  changes appearance until an admin asks for it.
+- Width/height settings keep their meaning in both layouts — there is no separate
+  "grid tile size".
+- A `select` group on the product page renders one dropdown control, so
+  `build_group()` forces `group_layout = inline` for it in the `single` context.
+  In the loop the same group renders as button swatches and honours the grid.
+- The loop `+N more` badge is a grid child and spans the whole row
+  (`grid-column: 1 / -1`).
+- Do not add a "columns per breakpoint" setting until a real site asks for it:
+  the mobile cap is computed in PHP (`min(columns, 3)`) and emitted as a second
+  custom property, so it costs no runtime CSS work.
+- `AttributeConfig::resolve_attribute_id()` memoises the
+  `wc_attribute_taxonomy_id_by_name()` lookup: the two new getters run once per
+  group per product, i.e. once per card on a shop page.
+

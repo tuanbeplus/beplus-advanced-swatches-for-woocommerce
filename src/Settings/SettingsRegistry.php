@@ -93,6 +93,10 @@ class SettingsRegistry extends AbstractModule {
 			'show_attribute_label'  => true,
 			'show_clear_link'       => true,
 			'auto_select_first'     => false,
+
+			// Group layout (single product page and product loop cards).
+			'group_layout'          => 'inline',
+			'grid_columns'          => 4,
 			'out_of_stock_style'    => 'cross',
 			'out_of_stock_opacity'  => 0.4,
 
@@ -204,6 +208,17 @@ class SettingsRegistry extends AbstractModule {
 		$output['swatch_shape'] = in_array( $input['swatch_shape'] ?? '', $valid_shapes, true )
 			? $input['swatch_shape']
 			: $defaults['swatch_shape'];
+
+		// Group layout: how one attribute's swatches are arranged. `inline` is
+		// the historical flex-wrap row; `grid` lines the options up in columns.
+		$valid_group_layouts = array( 'inline', 'grid' );
+		$output['group_layout'] = in_array( $input['group_layout'] ?? '', $valid_group_layouts, true )
+			? $input['group_layout']
+			: $defaults['group_layout'];
+
+		// Grid columns. Only meaningful when `group_layout` is `grid`.
+		$grid_columns = absint( $input['grid_columns'] ?? $defaults['grid_columns'] );
+		$output['grid_columns'] = min( 10, max( 2, $grid_columns ) );
 
 		// Swatch border radius for rounded shape.
 		$radius = absint( $input['swatch_border_radius'] ?? $defaults['swatch_border_radius'] );

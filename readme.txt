@@ -22,7 +22,7 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 
 * **5 swatch types** — Color, Multi-Color, Image, Button/Label, and Enhanced Select
 * **Per-attribute configuration** — choose the swatch type, shape, and multi-color layout for each global product attribute
-* **Configurable dimensions** — set swatch width and height in pixels
+* **Configurable dimensions** — set swatch width and height in pixels, globally, per attribute, or per product
 * **3 shapes** — Round, Square, and Rounded Corner
 * **Single product integration** — replaces the variation dropdown with inline swatches
 * **Product loop integration** — display swatches on shop/category archives with a configurable position
@@ -32,6 +32,10 @@ The plugin keeps WooCommerce's native variation form fully intact behind the sce
 * **Variation image preview** — swap the loop thumbnail when clicking a swatch with a variation image
 * **Clear selection link** — let shoppers reset a chosen attribute
 * **Gutenberg block** — a "Product Swatches" block for use in any block template (renders a static, display-only preview)
+* **Shortcode** — `[beplus_product_swatches product_id="123"]` for classic templates
+* **Swatch Layout** — inline wrapping row or an aligned grid with a configurable column count (2–10), per attribute
+* **Swatch Overview** — a read-only WooCommerce screen listing every configured term and product swatch
+* **Settings export / import** — move the global settings between sites as JSON
 * **Template override system** — copy templates into your theme to customize markup
 * **20+ action and filter hooks** for deep customization
 * **Clean, performant CSS** — compiled from SCSS with minification on release
@@ -73,7 +77,7 @@ The plugin is built around a service container with PSR-4 autoloading. All hooks
 1. Upload the plugin folder to `/wp-content/plugins/`.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
 3. Ensure WooCommerce is installed and active.
-4. Go to **WooCommerce → Advanced Swatches** to configure global settings.
+4. Go to **WooCommerce → Swatches Settings** to configure global settings.
 5. Go to **Products → Attributes** to set the swatch type and shape per attribute, then assign colors or images to each term.
 
 == Frequently Asked Questions ==
@@ -104,11 +108,16 @@ Yes. Implement `BeplusAdvancedSwatchesForWoocommerce\Swatches\Types\SwatchTypeIn
 
 = 1.0.0 =
 * Initial release.
-* Color, Image, Button, and Select swatch types.
-* Configurable width, height, and shape (round, square, rounded).
+* 5 swatch types: Color, Multi-Color, Image, Button/Label, and Enhanced Select.
+* Per-attribute configuration: swatch type, shape, size (width × height), multi-color layout, group layout (inline row or grid with 2–10 columns), and loop visibility.
+* Configurable dimensions (any width/height ≥ 1, per attribute, per product, or global) and 3 shapes (round, square, rounded).
 * Single product and product loop integration with configurable loop position.
-* Tooltips, out-of-stock styling, auto-select, and hover variation image preview.
-* Gutenberg block, template override system, and full developer hook set.
+* Product-loop click-to-swap thumbnail preview (no navigation); hover swapping was removed on purpose.
+* Tooltips, out-of-stock styling, auto-select first available, and a clear-selection link.
+* Cross-attribute availability dimming that keeps unavailable swatches interactive (tooltip + keyboard reachable).
+* Read-only Swatch Overview screen (WooCommerce → Swatches Overview).
+* Global settings export/import as JSON from the Tools tab, plus a read-only Documentation tab.
+* Gutenberg block, shortcode, theme template override system, and 20+ developer hooks.
 
 == Upgrade Notice ==
 

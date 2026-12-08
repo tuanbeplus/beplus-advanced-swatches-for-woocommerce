@@ -47,6 +47,37 @@
 	}
 }
 
+// Grid arrangement (group_layout = grid): aligned columns instead of the
+// wrapping row. The column count arrives as an inline custom property from
+// `SwatchRenderer::build_layout_style()`; the mobile variant caps narrow
+// screens at three columns, because a single column would look like the row.
+.bpaswc-swatch-group--grid .bpaswc-swatch-group__items {
+	display: grid;
+	grid-template-columns: repeat(var(--bpaswc-grid-cols, 4), minmax(0, 1fr));
+	place-items: start start;
+	gap: var(--bpaswc-spacing-between);
+
+	// The "+N more" badge (loop) is a grid child too — span the whole row.
+	.bpaswc-swatch-more {
+		grid-column: 1 / -1;
+		place-self: center end;
+	}
+}
+
+// Grid decides the ARRANGEMENT only. Tile size keeps coming from the usual
+// size settings (per product → per attribute → global, and the loop size in
+// cards), exactly as in the inline row. `max-width` only stops a tile that is
+// wider than its column from overlapping the neighbouring column.
+.bpaswc-swatch-group--grid .bpaswc-swatch-item {
+	max-width: 100%;
+}
+
+@media (width <= 600px) {
+	.bpaswc-swatch-group--grid .bpaswc-swatch-group__items {
+		grid-template-columns: repeat(var(--bpaswc-grid-cols-mobile, 3), minmax(0, 1fr));
+	}
+}
+
 // A single swatch control.
 .bpaswc-swatch-item {
 	@include bpaswc-swatch-base;

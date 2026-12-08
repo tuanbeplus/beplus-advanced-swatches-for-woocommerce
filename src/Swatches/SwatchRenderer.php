@@ -8,6 +8,7 @@
 
 namespace BeplusAdvancedSwatchesForWoocommerce\Swatches;
 
+use BeplusAdvancedSwatchesForWoocommerce\Admin\AttributeConfig;
 use BeplusAdvancedSwatchesForWoocommerce\Core\AbstractModule;
 use BeplusAdvancedSwatchesForWoocommerce\Core\HookManager;
 
@@ -163,6 +164,16 @@ class SwatchRenderer extends AbstractModule {
 		$terms      = isset( $group['terms'] ) && is_array( $group['terms'] ) ? $group['terms'] : array();
 		$size_style = $this->build_size_style( $group );
 
+		// Group arrangement: the grid class + column custom properties. The
+		// `+N more` badge (loop) is rendered inside `__items` too, so it is
+		// allowed to span the whole row in grid mode.
+		$group_layout = isset( $group['group_layout'] ) ? AttributeConfig::normalize_group_layout( (string) $group['group_layout'] ) : 'inline';
+		$grid_columns = isset( $group['grid_columns'] ) ? absint( $group['grid_columns'] ) : 0;
+		if ( $grid_columns < 2 ) {
+			$grid_columns = min( 10, max( 2, absint( beplus_advanced_swatches_for_woocommerce_get_setting( 'grid_columns', 4 ) ) ) );
+		}
+		$layout_style = $this->build_layout_style( $group_layout, $grid_columns );
+
 		$hidden_count = 0;
 		$limit        = isset( $settings['loop_swatch_limit'] ) ? absint( $settings['loop_swatch_limit'] ) : 0;
 
@@ -242,9 +253,11 @@ class SwatchRenderer extends AbstractModule {
 				'items_html'  => $items_html,
 				'clear_html'  => $clear_html,
 				'more_html'   => $more_html,
-				'settings'    => $settings,
-				'context'     => $context,
-				'size_style'  => $size_style,
+				'settings'     => $settings,
+				'context'      => $context,
+				'size_style'   => $size_style,
+				'group_layout' => $group_layout,
+				'layout_style' => $layout_style,
 			);
 			include $template;
 		}
@@ -287,6 +300,13 @@ class SwatchRenderer extends AbstractModule {
 		if ( '' !== $theme_template ) {
 			$type = isset( $group['type'] ) ? (string) $group['type'] : $renderer->get_type();
 			ob_start();
+			// `$renderer`, `$term`, `$group`, `$settings`, `$context`,
+			// `$attribute`, `$is_selected`, `$is_disabled` and `$size_style` are
+			// in scope for the override. `$renderer` is the resolved type
+			// renderer so the template can reuse `build_classes()`,
+			// `build_attributes()`, `tooltip_link()` and `render_tooltip()` —
+			// the loop image-swap payload and the `aria-describedby` tooltip
+			// link then cannot drift from the built-in markup.
 			include $theme_template;
 			$item = (string) ob_get_clean();
 		} else {
@@ -387,5 +407,32 @@ class SwatchRenderer extends AbstractModule {
 		}
 
 		return $style;
+	}
+
+	/**
+	 * Build the inline style for a group's grid arrangement, or '' for inline.
+	 *
+	 * Emits the column count as a custom property plus a mobile variant so the
+	 * stylesheet never has to call `min()` inside `repeat()` (support for a
+	 * calculation there is not universal). Narrow screens drop to at most
+	 * 3 columns; 1 column would just look like the inline row.
+	 *
+	 * @param string $group_layout Resolved layout slug (inline|grid).
+	 * @param int    $grid_columns Resolved column count (2–10).
+	 * @return string CSS custom-property declarations.
+	 */
+	private function build_layout_style( string $group_layout, int $grid_columns ): string {
+		if ( 'grid' !== $group_layout ) {
+			return '';
+		}
+
+		$columns     = min( 10, max( 2, $grid_columns ) );
+		$mobile_cols = min( 3, $columns );
+
+		return sprintf(
+			'--bpaswc-grid-cols:%1$d;--bpaswc-grid-cols-mobile:%2$d;',
+			$columns,
+			$mobile_cols
+		);
 	}
 }
